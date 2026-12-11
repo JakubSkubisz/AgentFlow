@@ -3,12 +3,16 @@
 import ConnectIQ
 import Foundation
 
-/// UUID of garmin/remote-probe (manifest.xml application id, dashed form).
+/// Watch apps this phone app talks to (manifest.xml application ids, dashed form).
+/// garmin/agentflow is the product app; garmin/remote-probe is the Phase 0 tool.
+let agentflowAppUUID = UUID(uuidString: "7f629b48-7584-4026-bd35-222fea5e8b20")!
 let remoteProbeAppUUID = UUID(uuidString: "f3b55b71-a001-4ef9-be45-8319e234db68")!
 
 final class WatchLink: NSObject, IQDeviceEventDelegate, IQAppMessageDelegate {
     private let ciq = ConnectIQ.sharedInstance()!
     private(set) var device: IQDevice?
+    private var apps: [IQApp] = []
+    /// Replies go to whichever watch app sent the last message.
     private var app: IQApp?
 
     var onStatus: ((String) -> Void)?
@@ -49,9 +53,9 @@ final class WatchLink: NSObject, IQDeviceEventDelegate, IQAppMessageDelegate {
         device = dev
         // Device events must be registered before status queries or sending.
         ciq.register(forDeviceEvents: dev, delegate: self)
-        let app = IQApp(uuid: remoteProbeAppUUID, store: UUID(), device: dev)!
-        self.app = app
-        ciq.register(forAppMessages: app, delegate: self)
+        apps = [agentflowAppUUID, remoteProbeAppUUID].map { IQApp(uuid: $0, store: UUID(), device: dev)! }
+        apps.forEach { ciq.register(forAppMessages: $0, delegate: self) }
+        app = apps.first
         onStatus?("Watch: \(dev.friendlyName ?? "?") — \(Self.describe(ciq.getDeviceStatus(dev)))")
     }
 
@@ -69,6 +73,7 @@ final class WatchLink: NSObject, IQDeviceEventDelegate, IQAppMessageDelegate {
 
     // MARK: IQAppMessageDelegate
     func receivedMessage(_ message: Any!, from app: IQApp!) {
+        if let sender = app { self.app = sender }
         if let dict = message as? [String: Any] { onMessage?(dict) }
     }
 

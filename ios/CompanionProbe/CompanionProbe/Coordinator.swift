@@ -71,6 +71,7 @@ final class Coordinator: ObservableObject {
         switch m["cmd"] as? String {
         case "start": append("watch: start"); start()
         case "stop": append("watch: stop"); stop()
+        case "cancel": append("watch: cancel"); cancelRecording()
         case "ping": append("watch: ping"); link.send(["type": "state", "text": "pong"])
         default: append("watch: unknown message")
         }
@@ -85,6 +86,15 @@ final class Coordinator: ObservableObject {
             link.send(["type": "state", "text": "recording"])
             append("Recording…")
         } catch { reportError("Mic: \(error.localizedDescription)") }
+    }
+
+    /// Watch pressed Back while recording: stop and throw the audio away, no upload.
+    private func cancelRecording() {
+        guard isRecording else { return }
+        isRecording = false
+        _ = try? recorder.stop()
+        link.send(["type": "state", "text": "cancelled"])
+        append("Recording cancelled")
     }
 
     private func stop() {
