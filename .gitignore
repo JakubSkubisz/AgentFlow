@@ -31,3 +31,5 @@ ios/**/xcuserdata/
 ios/**/DerivedData/
 
 .DS_Store
+
+build/

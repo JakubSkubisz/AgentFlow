@@ -44,3 +44,6 @@ the user explicitly approves an exception.
 - Admin: `scripts/agentflow-admin.sh pair-confirm <code> | devices | revoke <id> | recordings | reports | purge-stale`
 - Build watch app: `monkeyc -f garmin/<probe>/monkey.jungle -d <device> -o build/<probe>.prg -y ~/.garmin/developer_key.der`
 - Regenerate API contract: see docs/API.md
+
+## Handoff
+Current state and next tasks: see HANDOFF.md.
