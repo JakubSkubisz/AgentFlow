@@ -30,7 +30,7 @@ class Settings:
     data_dir: Path = Path("./data")
     transcriber: str = "mock"
     openai_api_key: str = ""
-    whisper_model: str = "whisper-1"
+    whisper_model: str = "gpt-4o-mini-transcribe"
     require_https: bool = True
     keep_audio: bool = False
     token_ttl_days: int = 30
@@ -43,7 +43,7 @@ class Settings:
             data_dir=Path(os.environ.get("AGENTFLOW_DATA_DIR", "./data")),
             transcriber=os.environ.get("AGENTFLOW_TRANSCRIBER", "whisper"),
             openai_api_key=os.environ.get("OPENAI_API_KEY", ""),
-            whisper_model=os.environ.get("AGENTFLOW_WHISPER_MODEL", "whisper-1"),
+            whisper_model=os.environ.get("AGENTFLOW_WHISPER_MODEL", "gpt-4o-mini-transcribe"),
             require_https=_bool("AGENTFLOW_REQUIRE_HTTPS", True),
             keep_audio=_bool("AGENTFLOW_KEEP_AUDIO", False),
             token_ttl_days=int(os.environ.get("AGENTFLOW_TOKEN_TTL_DAYS", "30")),

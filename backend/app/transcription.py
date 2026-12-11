@@ -46,7 +46,7 @@ class WhisperTranscriber:
 
     URL = "https://api.openai.com/v1/audio/transcriptions"
 
-    def __init__(self, api_key: str, model: str = "whisper-1", timeout_s: float = 60.0) -> None:
+    def __init__(self, api_key: str, model: str = "gpt-4o-mini-transcribe", timeout_s: float = 60.0) -> None:
         if not api_key:
             raise TranscriptionError("OPENAI_API_KEY is not set")
         self.api_key = api_key

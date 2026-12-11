@@ -27,6 +27,7 @@ Every row states how it was verified. Only **hardware** rows count toward Phase 
 |---|---|---|---|---|---|
 | M1 | Backend pytest suite (22 tests) | — | mock | pass (OGG test skipped: no ffmpeg; Python 3.9 venv) | 2026-12-10 |
 | M2 | Backend pytest suite (23 tests) on Python 3.12.16 + ffmpeg | — | mock (local ffmpeg, mock STT) | pass, incl. OGG/Opus round-trip | 2026-12-10 |
+| M3 | Real STT through full backend pipeline: macOS `say` phrase → Opus 16 kHz (2.83 s, 5,875 B) → 3 chunks → reassembly → ffprobe → OpenAI | Mac (no watch) | **synthetic speech, real API** | whisper-1 1.90 s, gpt-4o-mini-transcribe 1.03 s, gpt-transcribe 1.44 s; all three transcripts exact. Default set to gpt-4o-mini-transcribe | 2026-12-10 |
 | T1 | FR265 raw ByteArray bench | | hardware | pending | |
 | T2 | FR265 base64 bench | | hardware | pending | |
 | A1–A7 | Capture track | | hardware | blocked: no supported watch | |
