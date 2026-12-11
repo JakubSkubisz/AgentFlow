@@ -33,6 +33,7 @@ Every row states how it was verified. Only **hardware** rows count toward Phase 
 | T2-note | First b64 run crashed at 16 KB | FR265 | hardware | CIQ_LOG: 'Watchdog Tripped Error - Code Executed Too Long' at Benchmark.mc:47 (byte-by-byte fill loop, a test-code bug). Fixed by building payloads with native ByteArray ops | 2026-12-11 |
 | B0 | iPhone-only recording → HTTPS chunk upload → assemble → ffprobe → OpenAI STT | iPhone 15 Pro Max, CompanionProbe (free personal team) | **hardware** | **PASS**: transcript "Test 1 2 3 Test 1 2 3" (gpt-4o-mini-transcribe, is_mock=false); AAC 16 kHz mono 36 KB, ffprobe ok, no problems; duration 3.84 s server vs 3.73 s client (±0.5 s ✅); about 1.7 s from create to transcript; chunks deleted after STT | 2026-12-11 |
 | B1 | FR265 START button → transmit() → iPhone records (phone mic) → HTTPS → STT | FR265 fw 29.05 + iPhone 15 Pro Max | **hardware** (watch trigger user-reported) | **PASS (trigger + transcription)**: two watch-triggered clips, "One, two, three. Yes, one, two, three. Hello." (3.84 s server / 3.66 s client) and "Hello, one two three, hello, one two three." (4.16 s / 4.00 s); upload-create → transcript 1.2–1.5 s; chunks deleted. Transcript display on the watch: to confirm. Bug found and fixed: iOS 30 s cap stopped silently (duration reported 0), commit 75fff93 | 2026-12-11 |
+| B2 | Track B accuracy: 10 scripted phrases (docs/TESTING.md), each triggered by FR265 START, iPhone mic, quiet room | FR265 + iPhone 15 Pro Max, gpt-4o-mini-transcribe | **hardware** | **PASS: 9/10 semantically correct, WER 2.5% (2/81 words, after normalizing numerals and "gonna")** (targets ≥9/10, WER ≤15%). Misses: #4 "Start a new task" came back as "Create a new task" (same intent, possibly misread); **#6 lost its first word "Send"**, likely clipped because the phone mic starts after the BLE start message. Upload-create → transcript avg 0.86 s (0.65–1.13 s). All ffprobe ok; durations within 0.2 s of client; chunks deleted. One stray 1.6 s empty clip (accidental press) | 2026-12-11 |
 | A1–A7 | Capture track | | hardware | blocked: no supported watch | |
 | B1 | FR265 + iPhone mic | | hardware | blocked: companion app not built | |
 
@@ -41,6 +42,8 @@ Every row states how it was verified. Only **hardware** rows count toward Phase 
 - **Max BLE request size via iPhone:** between about 22 KB (OK) and about 44 KB (`-102`) on the wire. Use **≤ 16 KB raw payload per request**.
 - **Throughput:** about 9 KB/s sustained at 16 KB requests. Opus 16 kbps speech needs about 2 KB/s, so there is **about 4.5× headroom** for real-time chunked upload.
 - **Monkey C:** avoid per-byte loops over KB-sized buffers (watchdog).
+
+- **Track B limits:** the iPhone app must be open in the foreground with the phone unlocked (iOS blocks starting the mic from the background; untested workarounds). Start latency can clip the first word: add a "listening" cue on the watch only after the phone confirms it's recording (the `state: recording` message) and/or a short pre-roll.
 
 ## Phase 0 acceptance status
 Not met. See plan §7 for criteria (mirrored in docs/TESTING.md).
