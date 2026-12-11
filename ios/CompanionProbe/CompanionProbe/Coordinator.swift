@@ -65,9 +65,15 @@ final class Coordinator: ObservableObject {
         recorder.requestPermission { [weak self] ok in
             guard let self else { return }
             if !ok { self.append("Microphone permission denied"); return }
-            if self.keepArmed { self.arm() }
+            if self.keepArmed && UIApplication.shared.applicationState == .active { self.arm() }
         }
+        // iOS only lets the mic start while the app is active, so arm on every activation,
+        // including the first launch (SwiftUI's scenePhase change isn't sent reliably then).
+        activeObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in Task { @MainActor in self?.appBecameActive() } }
     }
+    private var activeObserver: NSObjectProtocol?
 
     // MARK: Armed mode
 

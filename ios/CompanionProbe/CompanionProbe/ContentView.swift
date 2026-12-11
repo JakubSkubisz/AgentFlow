@@ -2,7 +2,6 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var c: Coordinator
-    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -51,9 +50,7 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("AgentFlow Probe")
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active { c.appBecameActive() }
-            }
+
         }
     }
 }
