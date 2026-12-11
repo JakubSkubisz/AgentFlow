@@ -29,9 +29,9 @@ Each phase starts only after the previous phase's acceptance criteria are met or
 - [x] `garmin/agentflow` builds without warnings for fr265, fr265s, fr570 (42/47), fr970.
 - [x] All nine screens implemented, dark, readable on 416×416 round; checked in the simulator (*simulator only*, docs/images/phase1-screens-fr265-simulator.png).
 - [ ] Every action reachable by buttons **and** by touch on touch devices.
-- [ ] Voice loop driven through the screens on hardware (FR265 + iPhone): Home → Recording → Processing → Review, 10 runs without a crash. *(2/10 done, P1-1)*
-- [ ] Recording screen appears only after the phone confirms it is recording (fixes first-word clipping); haptic cue where supported.
-- [ ] Clear errors for: phone disconnected, phone app not open, server unreachable, timeout. No unbounded waits.
+- [x] Voice loop driven through the screens on hardware (FR265 + iPhone): Home → Recording → Processing → Review, 10 runs without a crash. *(10/10, P1-1 + P1-2)*
+- [x] Recording screen appears only after the phone confirms it is recording (fixes first-word clipping); haptic cue where supported. *(first word kept, P1-2)*
+- [ ] Clear errors for: phone disconnected, phone app not open, server unreachable, timeout. No unbounded waits. *(phone app not open ✅ on hardware, P1-2; the rest still to try)*
 - [ ] Unsupported hardware handled: devices without phone link or touch get a usable layout or a clear message.
 - [ ] Screens 5–8 visibly marked "Preview" until real agents exist (Phase 3–4).
 
