@@ -1,7 +1,7 @@
 # HANDOFF — AgentFlow (for the next session)
 
 Read this file and `CLAUDE.md` first. `CLAUDE.md` has the standing rules; this file has the
-current state and the next tasks. Last updated: 2026-12-10 (evening, user's local time).
+current state and the next tasks. Last updated: 2026-12-11 (morning, user's local time).
 
 - Repo: https://github.com/JakubSkubisz/AgentFlow (private), branch `main`
 - Local path: `/Users/skubi/AgentFlow`
@@ -49,17 +49,24 @@ Options offered, which the user hasn't chosen yet:
 - **Phase 3:** make Send call Claude for real.
 - **Track A:** once a supported watch is bought.
 
-### User question: can the phone record while closed or in the background?
-iOS blocks **starting** the mic from the background (`AVAudioSession` error `cannotStartRecording`,
-a privacy rule). Options given to the user, none built yet:
+### Decided: microphone source by device (docs/adr/0003-mic-source-by-device.md)
+The user chose this on 2026-12-11: watches **with** a mic use it, and watches **without** one use the iPhone mic. Nothing is built yet.
 
-1. **Always-listening session (recommended next, free).** Start the mic in the foreground once and keep it running in the background (`audio` background mode). Watch start/stop marks a slice of the stream, and only that slice is uploaded.
-   - Costs: the orange mic dot stays on, more battery.
-   - Phone calls and other audio interrupt the session, and it can't restart from the background.
-2. **Apple Push to Talk framework.** Apple DTS says a Bluetooth-authorized app can call `requestBeginTransmitting` from a BLE accessory event in the background.
-   - **Unverified** whether Connect IQ SDK messages qualify.
-   - Needs the push-to-talk entitlement, probably the paid developer program. Must be tested on hardware.
-3. **Track A (watch mic).** The way the Pebble Index 01 ring works. The real fix.
+- **Auto-detect at runtime:**
+  - `(Toybox has :Audio) && (Audio has :Capture)` plus `isFormatSupported` → **WatchMic**. Uploads go through Garmin Connect, so the AgentFlow iPhone app isn't needed.
+  - Otherwise → **PhoneMic** (the FR265 today).
+  - Settings → Microphone offers Auto / Watch / iPhone.
+- **PhoneMic, so the app doesn't have to stay open:**
+  1. **Armed mode — build first.**
+     - Arm once in the iPhone app; the session keeps running in the background and only the START→stop slice is uploaded.
+     - About 0.5 s of pre-roll should fix the clipped first word.
+     - A Live Activity shows the mic is armed.
+     - New watch error: "Phone mic not armed. Open the iPhone app."
+  2. **Push to Talk experiment.**
+     - `requestBeginTransmitting` after a CoreBluetooth event may start the mic from the background.
+     - Unverified with Connect IQ messages. Probably needs the paid Apple Developer Program.
+  3. **Desk mode — later.** START calls the Mac backend through Garmin Connect, and the Mac records with its own mic.
+- **Ruled out:** `AudioRecordingIntent` (Shortcuts, Action Button). It can't start recording from the background.
 
 ## 3. Starting a test session (the tunnel URL changes every time)
 

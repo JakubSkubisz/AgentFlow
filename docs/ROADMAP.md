@@ -35,6 +35,28 @@ Each phase starts only after the previous phase's acceptance criteria are met or
 - [ ] Unsupported hardware handled: devices without phone link or touch get a usable layout or a clear message.
 - [ ] Screens 5–8 visibly marked "Preview" until real agents exist (Phase 3–4).
 
+## Microphone source by device (ADR 0003)
+Decided 2026-12-11: watches with a mic use it, and watches without one use the iPhone mic. Every item still needs hardware verification.
+
+- [ ] **Mic interface:** split `PhoneMic` and a new `WatchMic` behind the `Session.mc` interface. Auto-detect `Audio.Capture`; add Settings → Microphone (Auto / Watch / iPhone).
+- [ ] **PhoneMic armed mode:**
+  - background audio session with a Live Activity;
+  - upload only the START→stop slice, with about 0.5 s of pre-roll;
+  - an "armed / not armed" state in the iPhone app;
+  - re-arm prompt after interruptions;
+  - watch error "Phone mic not armed. Open the iPhone app."
+- [ ] **Hardware tests for armed mode (FR265 + iPhone):**
+  - phone locked for 30 min;
+  - incoming call;
+  - first-word check;
+  - battery cost per hour.
+- [ ] **Push to Talk experiment:** does a Connect IQ message start `requestBeginTransmitting` while the app is backgrounded or suspended? Needs the paid Apple Developer Program. Record the result in TECHNICAL_VALIDATION.
+- [ ] **WatchMic (Track A, needs FR570/970):**
+  - run A1–A7;
+  - measure upload size limits on CIQ 6.0.3 (raw `ByteArray` vs base64);
+  - confirm the voice loop works with the AgentFlow iPhone app closed.
+- [ ] **Desk mode** (with the Mac dictation helper): START → Mac backend → Mac mic.
+
 ## Ideas from wearable research (2026-12-11)
 These are **proposals only**: nothing here is built or verified, and each item still goes through the normal phase gate.
 Items marked ⚠️ conflict with a rule in `CLAUDE.md` and need a user decision and an ADR first.
