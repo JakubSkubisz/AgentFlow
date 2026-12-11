@@ -39,12 +39,13 @@ Each phase starts only after the previous phase's acceptance criteria are met or
 Decided 2026-12-11: watches with a mic use it, and watches without one use the iPhone mic. Every item still needs hardware verification.
 
 - [ ] **Mic interface:** split `PhoneMic` and a new `WatchMic` behind the `Session.mc` interface. Auto-detect `Audio.Capture`; add Settings → Microphone (Auto / Watch / iPhone).
-- [ ] **PhoneMic armed mode:**
-  - background audio session with a Live Activity;
-  - upload only the START→stop slice, with about 0.5 s of pre-roll;
-  - an "armed / not armed" state in the iPhone app;
-  - re-arm prompt after interruptions;
-  - watch error "Phone mic not armed. Open the iPhone app."
+- [ ] **PhoneMic armed mode:** *(built 2026-12-11, `ios/CompanionProbe/CompanionProbe/ArmedMic.swift`; locked phone and other app in front verified on hardware, AM-1)*
+  - [x] background audio session (`audio` background mode, mixes with other audio);
+  - [ ] Live Activity showing it is armed (needs a widget extension target);
+  - [x] upload only the START→stop slice, with 0.5 s of pre-roll held in memory only;
+  - [x] an "armed / not armed" state in the iPhone app (switch, remembered across launches);
+  - [x] re-arm after interruptions: automatic when the interruption ends if iOS allows it, else when the app is next opened (on-screen note; no push notification yet);
+  - [x] watch error "Phone mic not armed. Open the iPhone app." (sent by the phone when it is awake but not armed) and "Phone mic was interrupted. Try again." (a call during a recording).
 - [ ] **Hardware tests for armed mode (FR265 + iPhone):**
   - phone locked for 30 min;
   - incoming call;

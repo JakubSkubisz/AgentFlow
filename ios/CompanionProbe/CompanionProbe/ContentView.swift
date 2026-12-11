@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var c: Coordinator
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -25,6 +26,19 @@ struct ContentView: View {
                     Text(c.watchStatus)
                     Button("Select watch in Garmin Connect") { c.selectWatch() }
                 }
+                Section {
+                    Toggle("Arm mic for the watch", isOn: Binding(get: { c.keepArmed }, set: { c.setArmed($0) }))
+                    if c.keepArmed {
+                        Label(c.armNote, systemImage: c.isArmed ? "mic.fill" : "mic.slash")
+                            .foregroundStyle(c.isArmed ? .green : .orange)
+                    }
+                } header: {
+                    Text("Watch button")
+                } footer: {
+                    Text(c.keepArmed
+                         ? "The watch works with your phone locked. Only the moments between START and stop on the watch (plus half a second before) are recorded; nothing else is kept. A phone call pauses it until you open this app."
+                         : "Off: keep this app open on screen while you use the watch.")
+                }
                 Section("Push-to-talk") {
                     Button(c.isRecording ? "Stop" : "Record (phone test)") { c.toggleRecording() }
                         .foregroundStyle(c.isRecording ? .red : .accentColor)
@@ -37,6 +51,9 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("AgentFlow Probe")
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { c.appBecameActive() }
+            }
         }
     }
 }

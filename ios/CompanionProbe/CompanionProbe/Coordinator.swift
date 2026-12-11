@@ -27,11 +27,22 @@ final class Coordinator: ObservableObject {
     @Published var pairingCode: String?
     @Published var isPaired = false
     @Published var isRecording = false
+    /// Armed mode (ADR 0003): the mic session runs in the background so the watch works
+    /// with the phone locked. `keepArmed` is the user's choice and survives relaunches;
+    /// `isArmed` is whether it is actually running right now.
+    @Published var keepArmed = UserDefaults.standard.bool(forKey: "keepArmed") {
+        didSet { UserDefaults.standard.set(keepArmed, forKey: "keepArmed") }
+    }
+    @Published var isArmed = false
+    @Published var armNote = ""
     @Published var lastTranscript = ""
     @Published var log: [String] = []
 
     private let link = WatchLink()
     private let recorder = Recorder()
+    private let armedMic = ArmedMic()
+    /// The capture in progress uses the armed mic (else the foreground-only Recorder).
+    private var usingArmed = false
     private let backend = BackendClient()
     private var stopRequestedAt: Date?
 
@@ -44,8 +55,58 @@ final class Coordinator: ObservableObject {
         recorder.onAutoStop = { [weak self] in
             Task { @MainActor in self?.append("30 s limit reached"); self?.stop() }
         }
+        armedMic.onAutoStop = { [weak self] in
+            Task { @MainActor in self?.append("30 s limit reached"); self?.stop() }
+        }
+        armedMic.onStateChange = { [weak self] armed, reason in
+            Task { @MainActor in self?.armedStateChanged(armed, reason) }
+        }
         recorder.requestPermission { [weak self] ok in
-            if !ok { self?.append("Microphone permission denied") }
+            guard let self else { return }
+            if !ok { self.append("Microphone permission denied"); return }
+            if self.keepArmed { self.arm() }
+        }
+    }
+
+    // MARK: Armed mode
+
+    func setArmed(_ on: Bool) {
+        keepArmed = on
+        if on { arm() } else {
+            if usingArmed && isRecording { cancelRecording() }
+            armedMic.disarm(); isArmed = false; armNote = "Off"; append("Mic disarmed")
+        }
+    }
+
+    /// Call when the app comes to the foreground: the only moment iOS lets us (re)start the mic.
+    func appBecameActive() {
+        guard keepArmed, !armedMic.isArmed else { return }
+        arm()
+    }
+
+    private func arm() {
+        do {
+            if armedMic.isArmed { return }
+            try armedMic.arm()
+            isArmed = true
+            armNote = "Armed. You can lock your phone."
+            append("Mic armed")
+        } catch {
+            isArmed = false
+            armNote = "Couldn't arm: \(error.localizedDescription)"
+            append("Arm failed: \(error.localizedDescription)")
+        }
+    }
+
+    private func armedStateChanged(_ armed: Bool, _ reason: String) {
+        isArmed = armed
+        append(reason)
+        if armed { armNote = "Armed. You can lock your phone."; return }
+        armNote = "Paused: \(reason). Open this app to re-arm."
+        if usingArmed && isRecording {   // the capture was lost with the mic
+            isRecording = false
+            usingArmed = false
+            reportError("Mic interrupted", watchText: "Phone mic was interrupted. Try again.")
         }
     }
 
@@ -90,7 +151,18 @@ final class Coordinator: ObservableObject {
         guard !isRecording else { return }
         guard isPaired else { reportError("Phone not paired"); return }
         do {
-            try recorder.start()
+            if armedMic.isArmed {
+                try armedMic.beginCapture()
+                usingArmed = true
+            } else if UIApplication.shared.applicationState == .active {
+                try recorder.start()
+                usingArmed = false
+            } else {
+                // iOS won't start the mic from the background (ADR 0003).
+                reportError("Not armed and app in background",
+                            watchText: "Phone mic not armed. Open the iPhone app.")
+                return
+            }
             isRecording = true
             link.send(["type": "state", "text": "recording"])
             append("Recording…")
@@ -101,7 +173,7 @@ final class Coordinator: ObservableObject {
     private func cancelRecording() {
         guard isRecording else { return }
         isRecording = false
-        _ = try? recorder.stop()
+        if usingArmed { armedMic.cancelCapture() } else { _ = try? recorder.stop() }
         link.send(["type": "state", "text": "cancelled"])
         append("Recording cancelled")
     }
@@ -111,7 +183,7 @@ final class Coordinator: ObservableObject {
         isRecording = false
         stopRequestedAt = Date()
         let audio: Data, duration: TimeInterval
-        do { (audio, duration) = try recorder.stop() } catch { reportError(error.localizedDescription); return }
+        do { (audio, duration) = try usingArmed ? armedMic.endCapture() : recorder.stop() } catch { reportError(error.localizedDescription); return }
         append(String(format: "Uploading %d B (%.1fs)", audio.count, duration))
         link.send(["type": "state", "text": "transcribing"])
         Task {
