@@ -91,7 +91,7 @@ Approving agent actions from the wrist, away from the desk, is AgentFlow's openi
 | 5 | **Personal word list, context hints and cleanup level:** pass a word list and the project name and git branch to transcription; offer casual → formal cleanup | Stream Dictionary and Tone; Claude Code `/voice` | 2 | The original transcript stays separate from the cleaned text (`CLAUDE.md`). |
 | 6 | **Route by spoken name:** "Claude Code, …" picks the agent. The watch shows the target before Send and confirms "Sent to Claude Code" | Stream folders; Pebble community `ring-router` | 3 | Falls back to the default agent. Never sends without Review. |
 | 7 | **Offline queue with automatic retry:** show "N waiting" on the watch and phone | Stream makes you resend by hand; Pebble delayed-note bug (mobileapp #448) | 2–3 | Bounded queue and retries, as the existing rules require. |
-| 8 | **Stable, outbound-only connection:** a named Cloudflare tunnel or Tailscale instead of a quick tunnel | Stream and Pebble bridges; `pebble-agent-gateway` | 2 | Fixes the URL that changes every session and forces a rebuild of both apps (HANDOFF §3). The backend still binds to 127.0.0.1. |
+| 8 | **Stable, outbound-only connection:** a named Cloudflare tunnel or Tailscale instead of a quick tunnel | Stream and Pebble bridges; `pebble-agent-gateway` | 2 | Fixes the URL that changes every session and forces a rebuild of both apps (HANDOFF §3). The backend still binds to 127.0.0.1. ✅ **Done 2026-12-11: Tailscale Funnel (ADR 0005).** |
 
 ### Later (Phases 3–5)
 | # | Idea | Inspired by | Phase | Notes |

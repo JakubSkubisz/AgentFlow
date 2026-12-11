@@ -5,7 +5,7 @@
 Track A  [Supported watch: capture-probe] --makeWebRequest (HTTPS via Garmin Connect iOS / Wi-Fi)--+
 Track B  [FR265: remote-probe] --transmit() BLE--> [iPhone companion] --HTTPS--------------------+
                                                                                                 v
-                                     [Cloudflare Tunnel, TLS] --> [FastAPI @127.0.0.1:8000]
+                                     [Tailscale Funnel, TLS]   --> [FastAPI @127.0.0.1:8000]
                                                                    ├─ pairing / tokens (SQLite)
                                                                    ├─ chunk store -> reassembly -> ffprobe validation
                                                                    ├─ Transcriber (Whisper | Mock)

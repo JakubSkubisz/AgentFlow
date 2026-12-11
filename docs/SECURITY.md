@@ -3,7 +3,7 @@
 ## Implemented (Phase 0)
 | Control | Where |
 |---|---|
-| HTTPS only — backend on 127.0.0.1, TLS at Cloudflare Tunnel, `X-Forwarded-Proto: https` required | `security.require_https`, `scripts/run-backend.sh` |
+| HTTPS only — backend on 127.0.0.1, TLS at Tailscale Funnel (ADR 0005; Cloudflare quick tunnel as fallback), `X-Forwarded-Proto: https` required | `security.require_https`, `scripts/run-backend.sh` |
 | Device pairing: 6-digit code + per-request claim secret; confirmed server-side only (CLI), 5 min TTL, token delivered once | `api/pairing.py` |
 | Scoped bearer tokens (`audio:upload`, `diagnostics`), SHA-256 hashed at rest, 30-day expiry, revocation per device | `security.py`, `cli revoke` |
 | Per-device and per-IP (pairing) rate limits | `RateLimiter` |
@@ -20,4 +20,4 @@
 - Rate limiter is in-memory, single process (fine for Phase 0).
 - No user accounts yet — one operator owns the server. Per-user auth: Phase 5.
 - Token refresh/rotation, approval expiry, desktop confirmation of risky actions: Phase 5.
-- Quick tunnels expose a random public URL; pairing + tokens are the only gate. Prefer a named tunnel.
+- The Funnel URL is public and stable (ADR 0005); pairing (confirmed on the Mac) + tokens are the only gate. Security checks re-run on the Funnel URL: 20/20 (S2).

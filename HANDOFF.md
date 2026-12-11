@@ -79,43 +79,41 @@ The user chose this on 2026-12-11: watches **with** a mic use it, and watches **
 - **Watch actions:** default is "save as a thought"; sending to Claude or Claude Code is the Ask action.
 - **Not measured yet:** `transmit` throughput and reliability for audio. Test on an FR570/970 before relying on it.
 
-## 3. Starting a test session (the tunnel URL changes every time)
+## 3. Starting a test session (stable URL since 2026-12-11, ADR 0005)
 
-The backend and quick tunnel ran as background tasks of the old session and will be gone.
-Restart them:
+The server's public address is now fixed: **https://skubis-macbook-pro.tailc338d3.ts.net** (Tailscale Funnel).
+Both apps have it built in, so a new session needs **no rebuild and no re-pairing**.
 
+1. Start the backend as a background task:
+   ```bash
+   scripts/run-backend.sh
+   ```
+2. The Funnel normally comes back by itself (it was started with `--bg` and survives reboots). Check it:
+   ```bash
+   curl -s https://skubis-macbook-pro.tailc338d3.ts.net/healthz
+   ```
+   - If that fails, make sure Tailscale is running and connected (menu bar icon), then run `scripts/tunnel.sh funnel`.
+   - The Tailscale CLI is at `/Applications/Tailscale.app/Contents/MacOS/Tailscale`.
+   - Turn it off with `scripts/tunnel.sh funnel-off`.
+   - Fallback if Tailscale is unavailable: `scripts/tunnel.sh` (Cloudflare quick tunnel, random URL, which means rebuilding both apps as below).
+3. The Mac must stay awake (lid open) while testing.
+
+**Rebuilding (only when code changes):**
 ```bash
-scripts/run-backend.sh
+scripts/build-watch.sh agentflow fr265 https://skubis-macbook-pro.tailc338d3.ts.net
 ```
-```bash
-scripts/tunnel.sh
-```
-
-Run them as background tasks and read the new `https://….trycloudflare.com` URL from the tunnel output. Check it:
+- This writes `build/agentflow-fr265.prg`. Copy it to `~/Desktop/AGENTFLOW-NEW-APP.prg` so the user can't pick the wrong file.
+- Sideloading a new `.prg` wipes the watch app's storage, so the watch must pair again.
 
 ```bash
-curl -s https://<new>.trycloudflare.com/healthz
-```
-
-The URL is **baked into both apps**, so a new URL means rebuilding both.
-
-**Watch app:**
-```bash
-scripts/build-watch.sh agentflow fr265 https://<new>.trycloudflare.com
-```
-- This writes `build/agentflow-fr265.prg`.
-- Copy it to the Desktop with an obvious name (for example `~/Desktop/AGENTFLOW-NEW-APP.prg`) so the user can't pick the wrong file.
-
-**iPhone app:**
-```bash
-cd ios/CompanionProbe && xcodebuild -project CompanionProbe.xcodeproj -scheme CompanionProbe -destination 'id=00008130-000974C414F8001C' -configuration Debug -derivedDataPath /tmp/afdd -allowProvisioningUpdates AGENTFLOW_SERVER_URL=https://<new>.trycloudflare.com build
+cd ios/CompanionProbe && xcodebuild -project CompanionProbe.xcodeproj -scheme CompanionProbe -destination 'id=00008130-000974C414F8001C' -configuration Debug -derivedDataPath /tmp/afdd -allowProvisioningUpdates AGENTFLOW_SERVER_URL=https://skubis-macbook-pro.tailc338d3.ts.net build
 ```
 ```bash
 xcrun devicectl device install app --device 00008130-000974C414F8001C /tmp/afdd/Build/Products/Debug-iphoneos/CompanionProbe.app
 ```
-- The phone app keeps a **saved** URL. After a new tunnel, the user may need to edit the Server field in the app.
-- Alternatively, set up a named Cloudflare tunnel so the URL stays the same (not done yet).
-- The iPhone app is signed with a **free personal team** (team `J48W6UD673`). It **expires 7 days after install** (installed 2026-12-10), so rebuild and reinstall when it stops opening.
+- After a rebuild with a different URL, the phone app switches to it by itself; a URL typed by hand is kept otherwise.
+- Installing kills the running app, so the user must open it once to re-arm the mic.
+- The iPhone app is signed with a **free personal team** (team `J48W6UD673`). It **expires 7 days after install**, so rebuild and reinstall when it stops opening.
 
 **Admin:**
 ```bash
