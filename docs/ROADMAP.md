@@ -19,6 +19,7 @@ Each phase starts only after the previous phase's acceptance criteria are met or
 - [x] Compile both probes (capture-probe: vivoactive6/venux1/fenix847mm; remote-probe test-compiled)
 - [ ] Compile remote-probe for fr265 once device file is installed
 - [ ] FR265 transport benchmark (T1–T3)
-- [ ] Research Connect IQ iOS companion SDK; build ios/CompanionProbe (Track B)
+- [x] Build ios/CompanionProbe on Connect IQ iOS SDK 1.8.0 (builds + launches in simulator)
+- [ ] Run CompanionProbe on the iPhone with the FR265 (B1)
 - [ ] Acquire supported watch; run A1–A7
 - [ ] Go/no-go review
