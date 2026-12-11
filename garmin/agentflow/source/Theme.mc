@@ -1,6 +1,5 @@
 // Dark visual language shared by every screen. Layout is relative to the
 // screen size so the same code serves 416x416 (FR265/570/970) and smaller.
-using Toybox.Attention;
 using Toybox.Graphics as Gfx;
 using Toybox.Lang;
 using Toybox.Math;
@@ -99,10 +98,4 @@ module Theme {
         return (s / 60).format("%d") + ":" + (s % 60).format("%02d");
     }
 
-    // Short haptic cue. Forerunners run one fixed duty cycle (Attention docs).
-    function buzz(ms) {
-        if (Attention has :vibrate) {
-            Attention.vibrate([new Attention.VibeProfile(60, ms)]);
-        }
-    }
 }

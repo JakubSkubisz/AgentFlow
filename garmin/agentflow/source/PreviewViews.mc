@@ -160,7 +160,7 @@ class ApprovalView extends WatchUi.View {
     function onShow() {
         _timer = new Timer.Timer();
         _timer.start(method(:onTick), 1000, true);
-        Theme.buzz(200);
+        Haptics.play(Haptics.APPROVAL);
     }
 
     function onHide() { stop(); }
@@ -242,7 +242,7 @@ class DoneView extends WatchUi.View {
         ok = success;
     }
 
-    function onShow() { Theme.buzz(ok ? 120 : 250); }
+    function onShow() { Haptics.play(ok ? Haptics.DONE : Haptics.ERROR); }
 
     function onUpdate(dc) {
         var w = dc.getWidth();

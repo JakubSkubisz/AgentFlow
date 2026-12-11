@@ -80,7 +80,7 @@ class Session {
         if (state == S_STARTING || state == S_RECORDING) { mic.cancel(); }
         state = S_ERROR;
         error = msg;
-        Theme.buzz(300);
+        Haptics.play(Haptics.ERROR);
         Nav.error();
     }
 
@@ -91,7 +91,7 @@ class Session {
         state = S_RECORDING;
         recordStartedAt = System.getTimer();
         _arm(MAX_RECORD_MS, method(:onRecordCap));
-        Theme.buzz(120);
+        Haptics.play(Haptics.LISTENING);
         Nav.refresh();
     }
 
@@ -110,7 +110,7 @@ class Session {
         }
         transcript = text;
         state = S_REVIEW;
-        Theme.buzz(80);
+        Haptics.play(Haptics.READY);
         Nav.review();
     }
 

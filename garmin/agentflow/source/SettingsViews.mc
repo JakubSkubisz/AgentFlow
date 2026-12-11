@@ -21,7 +21,8 @@ class SettingsMenu extends WatchUi.Menu2 {
         addItem(phoneItem);
         addItem(serverItem);
         addItem(pairItem);
-        addItem(new WatchUi.MenuItem("Microphone", Nav.session.micName() + " · keep phone app open", :mic, {}));
+        addItem(new WatchUi.MenuItem("Microphone", Nav.session.micName() + " · armed in phone app", :mic, {}));
+        addItem(new WatchUi.MenuItem("Test buzzes", "Feel each alert", :buzzes, {}));
         addItem(new WatchUi.MenuItem("AgentFlow", "v0.1 · Phase 1 preview", :about, {}));
         checkServer();
     }
@@ -81,12 +82,36 @@ class SettingsDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :pair) {
             var v = new PairView(_m);
             WatchUi.pushView(v, new PairDelegate(v), WatchUi.SLIDE_LEFT);
+        } else if (id == :buzzes) {
+            var b = new WatchUi.Menu2({ :title => "Test buzzes" });
+            b.addItem(new WatchUi.MenuItem("Listening", "1 short", :listening, {}));
+            b.addItem(new WatchUi.MenuItem("Ready to review", "2 short", :ready, {}));
+            b.addItem(new WatchUi.MenuItem("Needs approval", "3 short", :approval, {}));
+            b.addItem(new WatchUi.MenuItem("Done", "1 long", :done, {}));
+            b.addItem(new WatchUi.MenuItem("Error", "2 long", :error, {}));
+            WatchUi.pushView(b, new BuzzTestDelegate(), WatchUi.SLIDE_LEFT);
         }
     }
 
     function onBack() {
         WatchUi.popView(WatchUi.SLIDE_DOWN);
     }
+}
+
+// Settings → Test buzzes: select an item to feel its cue.
+class BuzzTestDelegate extends WatchUi.Menu2InputDelegate {
+    function initialize() { Menu2InputDelegate.initialize(); }
+
+    function onSelect(item) {
+        var id = item.getId();
+        if (id == :listening) { Haptics.play(Haptics.LISTENING); }
+        else if (id == :ready) { Haptics.play(Haptics.READY); }
+        else if (id == :approval) { Haptics.play(Haptics.APPROVAL); }
+        else if (id == :done) { Haptics.play(Haptics.DONE); }
+        else if (id == :error) { Haptics.play(Haptics.ERROR); }
+    }
+
+    function onBack() { WatchUi.popView(WatchUi.SLIDE_RIGHT); }
 }
 
 // Watch-to-server pairing. Needed for direct uploads from the watch
