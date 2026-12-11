@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import SwiftUI
 
 /// Ties the watch link, recorder and backend together.
@@ -46,8 +47,17 @@ final class Coordinator: ObservableObject {
     private var usingArmed = false
     private let backend = BackendClient()
     private var stopRequestedAt: Date?
+    /// Thoughts library (ADR 0004): every finished capture is saved here.
+    private let thoughts: ModelContext
 
-    init() {
+    init(thoughts: ModelContext) {
+        self.thoughts = thoughts
+        // A capture still "transcribing" at launch was cut off when the app last closed.
+        let stuck = Thought.Status.transcribing.rawValue
+        if let left = try? thoughts.fetch(FetchDescriptor<Thought>(predicate: #Predicate { $0.statusRaw == stuck })) {
+            for t in left { t.status = .failed; t.errorMessage = "App closed before the text came back." }
+            try? thoughts.save()
+        }
         backend.baseURL = URL(string: serverURL)
         isPaired = backend.token != nil
         link.onStatus = { [weak self] s in Task { @MainActor in self?.watchStatus = s } }
@@ -193,18 +203,34 @@ final class Coordinator: ObservableObject {
         do { (audio, duration) = try usingArmed ? armedMic.endCapture() : recorder.stop() } catch { reportError(error.localizedDescription); return }
         append(String(format: "Uploading %d B (%.1fs)", audio.count, duration))
         link.send(["type": "state", "text": "transcribing"])
+        let thought = Thought(source: "iPhone mic", durationSeconds: duration)
+        thoughts.insert(thought)
+        try? thoughts.save()
         Task {
             do {
                 let r = try await backend.uploadAndTranscribe(audio, clientDuration: duration)
                 let text = r.transcript ?? ""
                 lastTranscript = text
+                if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    thoughts.delete(thought)   // nothing was said: don't clutter the library
+                } else {
+                    thought.originalTranscript = text
+                    thought.serverRecordingID = r.id
+                    thought.status = .saved
+                }
+                try? thoughts.save()
                 let ms = Int(Date().timeIntervalSince(stopRequestedAt ?? Date()) * 1000)
                 append("stop→transcript \(ms) ms")
                 // Keep watch messages small; the SDK asks for minimal message sizes.
                 link.send(["type": "transcript", "text": String(text.prefix(400))]) { [weak self] res in
                     Task { @MainActor in self?.append("sent to watch: \(res)") }
                 }
-            } catch { reportError("Upload: \(error.localizedDescription)", watchText: Self.watchMessage(for: error)) }
+            } catch {
+                thought.status = .failed
+                thought.errorMessage = Self.watchMessage(for: error)
+                try? thoughts.save()
+                reportError("Upload: \(error.localizedDescription)", watchText: Self.watchMessage(for: error))
+            }
         }
     }
 

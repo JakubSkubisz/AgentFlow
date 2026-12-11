@@ -63,8 +63,8 @@ Decided 2026-12-11: watches with a mic use it, and watches without one use the i
 ## One app and a Thoughts library (ADR 0004)
 Decided 2026-12-11: every watch connects to the AgentFlow iPhone app, which keeps every capture, as Pebble's app does.
 
-- [ ] **Library data model:** time, source, original transcript, cleaned text, destination (note / Claude / Claude Code), status, result. Stored on the phone and synced to the Mac backend.
-- [ ] **Library screen:** list, search, filters (destination, status), pin, delete, share/export as text or Markdown.
+- [ ] **Library data model:** time, source, original transcript, cleaned text, destination (note / Claude / Claude Code), status, result. Stored on the phone and synced to the Mac backend. *(On-phone part built 2026-12-11: SwiftData `Thought` in `ios/CompanionProbe/CompanionProbe/Thought.swift`; every finished capture is saved, empty ones skipped, interrupted ones marked failed. Sync to the backend not started.)*
+- [x] **Library screen:** list, search, filters (destination, status), pin, delete, share/export as text or Markdown. *(Built 2026-12-11, `ThoughtsView.swift`, "Thoughts" tab; not yet tried on hardware.)*
 - [ ] **Offline queue:** save first, transcribe and send when online; bounded automatic retries; "N waiting" shown in the app and on the watch.
 - [ ] **Two actions on the watch:** default = save as a thought; Ask = send to Claude or Claude Code (Review choice or the mode switch).
 - [ ] **Fallback sync:** captures that reach the backend directly (Garmin Connect path) appear in the library.

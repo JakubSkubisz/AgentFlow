@@ -3,6 +3,7 @@
 // records with the iPhone microphone, uploads through the same /v0/recordings
 // protocol as the watch, and sends the transcript back to the watch.
 import ConnectIQ
+import SwiftData
 import SwiftUI
 
 /// The URL scheme Garmin Connect uses to return the device-selection result.
@@ -26,13 +27,28 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 @main
 struct CompanionProbeApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @StateObject private var coordinator = Coordinator()
+    private let container: ModelContainer
+    @StateObject private var coordinator: Coordinator
+
+    init() {
+        // On-device store for the Thoughts library; falls back to memory only if the store can't open.
+        let c = (try? ModelContainer(for: Thought.self))
+            ?? (try! ModelContainer(for: Thought.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+        container = c
+        _coordinator = StateObject(wrappedValue: Coordinator(thoughts: c.mainContext))
+    }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environmentObject(coordinator)
-                .onOpenURL { url in coordinator.handleOpenURL(url) }
+            TabView {
+                ThoughtsView()
+                    .tabItem { Label("Thoughts", systemImage: "text.bubble") }
+                ContentView()
+                    .tabItem { Label("Setup", systemImage: "gearshape") }
+            }
+            .environmentObject(coordinator)
+            .onOpenURL { url in coordinator.handleOpenURL(url) }
         }
+        .modelContainer(container)
     }
 }

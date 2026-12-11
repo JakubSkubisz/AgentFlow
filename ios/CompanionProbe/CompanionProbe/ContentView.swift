@@ -49,7 +49,7 @@ struct ContentView: View {
                     }
                 }
             }
-            .navigationTitle("AgentFlow Probe")
+            .navigationTitle("Setup")
 
         }
     }
