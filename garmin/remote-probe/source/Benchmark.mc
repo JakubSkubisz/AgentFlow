@@ -42,10 +42,15 @@ class Benchmark {
         };
     }
 
+    // Build the payload by doubling a small pattern with native ByteArray ops.
+    // A byte-by-byte loop of 16 KB tripped the watchdog on the FR265.
     hidden function _payload(n) {
-        var b = new [n]b;
-        for (var i = 0; i < n; i++) { b[i] = i % 251; }
-        return b;
+        var b = new [251]b;
+        for (var i = 0; i < 251; i++) { b[i] = i; }
+        while (b.size() < n) {
+            b.addAll(b);
+        }
+        return b.slice(0, n);
     }
 
     hidden function _next() {
