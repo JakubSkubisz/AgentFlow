@@ -1,7 +1,7 @@
 # HANDOFF — AgentFlow (for the next session)
 
 Read this file and `CLAUDE.md` first. `CLAUDE.md` has the standing rules; this file has the
-current state and the next tasks. Last updated: 2026-12-11 (morning, user's local time).
+current state and the next tasks. Last updated: 2026-12-11 (evening, user's local time).
 
 - Repo: https://github.com/JakubSkubisz/AgentFlow (private), branch `main`
 - Local path: `/Users/skubi/AgentFlow`
@@ -14,9 +14,9 @@ current state and the next tasks. Last updated: 2026-12-11 (morning, user's loca
 |---|---|
 | Phase 0, Track B (FR265 button + iPhone mic) | ✅ verified on hardware |
 | Phase 0, Track A (native capture on the watch) | ⏳ blocked: needs a Forerunner 570 (recommended) or 970 |
-| Phase 1, watch app UI | 🔄 in progress, under a **user-approved exception** (docs/adr/0002-phase1-exception.md) |
+| Phase 1, watch app UI | ✅ all acceptance criteria met 2026-12-11, under a **user-approved exception** (docs/adr/0002-phase1-exception.md) |
 
-The full evidence is in `docs/TECHNICAL_VALIDATION.md`: rows T1–T2, B0–B2, S1 and P1-1.
+The full evidence is in `docs/TECHNICAL_VALIDATION.md`: rows T1–T2, B0–B2, S1 and P1-1 to P1-4.
 
 **Hardware results:**
 - **FR265 uploads (T1, T2):**
@@ -33,15 +33,17 @@ The full evidence is in `docs/TECHNICAL_VALIDATION.md`: rows T1–T2, B0–B2, S
   - the preview screens;
   - Allow needing two presses.
 
+- **Phase 1 closed (P1-2 to P1-4, 2026-12-11):**
+  - 10/10 runs without a crash, 8/8 scripted phrases word for word.
+  - First word kept ("Send a message to Sam…"), so B2 #6 is fixed.
+  - Error screens verified on hardware: app closed, Bluetooth off, server down, 30 s timeout, link lost mid-recording.
+  - Full flow works by touch alone and by buttons alone.
+  - FR265S and FR970 screen sizes checked in the simulator only.
+- **Not yet on the user's watch:** the shrink-to-fit error text fix. The phone app's plain-language errors are installed, but the new wording hasn't been seen on the watch.
+
 ## 2. What the user wants next
 
-Tomorrow, finish Phase 1. The user deferred these:
-
-1. **Stability:** 10 recordings in a row through the AgentFlow app without a crash. 2/10 are done.
-2. **First-word check:** say *"Send a message to Sam saying I'm running ten minutes late"* right after the buzz. "Send" should not be cut off.
-   - The Recording screen now appears only after the phone confirms it is recording.
-3. **Error screens on the real watch.** For example, press START with CompanionProbe closed. After about 6 s the watch should show "Phone didn't respond. Open the iPhone app." with Try again.
-4. Then mark the Phase 1 criteria in `docs/ROADMAP.md`.
+**Next: PhoneMic armed mode** (step 2 of the order in ADR 0003 / the 2026-12-11 offline notes). The iPhone app keeps the mic session running in the background, so CompanionProbe no longer has to stay on screen.
 
 Options offered, which the user hasn't chosen yet:
 - **Hold-to-talk:** hold START to record, release to stop, like the Pebble Index 01 ring.
