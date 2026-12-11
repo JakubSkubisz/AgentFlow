@@ -1,0 +1,115 @@
+import Foundation
+import SwiftUI
+
+/// Ties the watch link, recorder and backend together.
+/// Watch -> phone:  {"cmd": "start" | "stop" | "ping", "t": ms}
+/// Phone -> watch:  {"type": "state" | "transcript" | "error", "text": String}
+@MainActor
+final class Coordinator: ObservableObject {
+    @Published var serverURL: String = UserDefaults.standard.string(forKey: "serverURL") ?? "" {
+        didSet { UserDefaults.standard.set(serverURL, forKey: "serverURL"); backend.baseURL = URL(string: serverURL) }
+    }
+    @Published var watchStatus = "No watch selected"
+    @Published var pairingCode: String?
+    @Published var isPaired = false
+    @Published var isRecording = false
+    @Published var lastTranscript = ""
+    @Published var log: [String] = []
+
+    private let link = WatchLink()
+    private let recorder = Recorder()
+    private let backend = BackendClient()
+    private var stopRequestedAt: Date?
+
+    init() {
+        backend.baseURL = URL(string: serverURL)
+        isPaired = backend.token != nil
+        link.onStatus = { [weak self] s in Task { @MainActor in self?.watchStatus = s } }
+        link.onMessage = { [weak self] m in Task { @MainActor in self?.handleWatch(m) } }
+        link.restore()
+        recorder.requestPermission { [weak self] ok in
+            if !ok { self?.append("Microphone permission denied") }
+        }
+    }
+
+    func handleOpenURL(_ url: URL) { link.handleOpenURL(url) }
+    func selectWatch() { link.showDeviceSelection() }
+
+    // MARK: Pairing (same server-confirmed flow as the watch)
+
+    func pair() {
+        Task {
+            do {
+                let p = try await backend.startPairing(label: "iphone")
+                pairingCode = p.code
+                append("Confirm code \(p.code) on the server")
+                for _ in 0..<100 {
+                    try await Task.sleep(nanoseconds: 3_000_000_000)
+                    if try await backend.claim(p) { isPaired = true; pairingCode = nil; append("Paired"); return }
+                }
+                append("Pairing timed out")
+            } catch { append("Pairing failed: \(error.localizedDescription)") }
+            pairingCode = nil
+        }
+    }
+
+    func unpair() { backend.token = nil; isPaired = false }
+
+    // MARK: Push-to-talk
+
+    func toggleRecording() { isRecording ? stop() : start() }
+
+    private func handleWatch(_ m: [String: Any]) {
+        switch m["cmd"] as? String {
+        case "start": append("watch: start"); start()
+        case "stop": append("watch: stop"); stop()
+        case "ping": append("watch: ping"); link.send(["type": "state", "text": "pong"])
+        default: append("watch: unknown message")
+        }
+    }
+
+    private func start() {
+        guard !isRecording else { return }
+        guard isPaired else { reportError("Phone not paired"); return }
+        do {
+            try recorder.start()
+            isRecording = true
+            link.send(["type": "state", "text": "recording"])
+            append("Recording…")
+        } catch { reportError("Mic: \(error.localizedDescription)") }
+    }
+
+    private func stop() {
+        guard isRecording else { return }
+        isRecording = false
+        stopRequestedAt = Date()
+        let audio: Data, duration: TimeInterval
+        do { (audio, duration) = try recorder.stop() } catch { reportError(error.localizedDescription); return }
+        append(String(format: "Uploading %d B (%.1fs)", audio.count, duration))
+        link.send(["type": "state", "text": "transcribing"])
+        Task {
+            do {
+                let r = try await backend.uploadAndTranscribe(audio, clientDuration: duration)
+                let text = r.transcript ?? ""
+                lastTranscript = text
+                let ms = Int(Date().timeIntervalSince(stopRequestedAt ?? Date()) * 1000)
+                append("stop→transcript \(ms) ms")
+                // Keep watch messages small; the SDK asks for minimal message sizes.
+                link.send(["type": "transcript", "text": String(text.prefix(400))]) { [weak self] res in
+                    Task { @MainActor in self?.append("sent to watch: \(res)") }
+                }
+            } catch { reportError("Upload: \(error.localizedDescription)") }
+        }
+    }
+
+    private func reportError(_ text: String) {
+        append(text)
+        link.send(["type": "error", "text": String(text.prefix(120))])
+    }
+
+    private func append(_ line: String) {
+        let ts = Date().formatted(date: .omitted, time: .standard)
+        log.append("\(ts) \(line)")
+        if log.count > 50 { log.removeFirst(log.count - 50) }
+    }
+}

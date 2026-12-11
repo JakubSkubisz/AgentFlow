@@ -1,0 +1,144 @@
+// Client for the AgentFlow v0 API (protocol/openapi.v0.json).
+import Foundation
+import Security
+
+struct APIError: LocalizedError {
+    let status: Int
+    let body: String
+    var errorDescription: String? { "HTTP \(status): \(body.prefix(200))" }
+}
+
+final class BackendClient {
+    static let maxChunkBytes = 60 * 1024  // server limit is 64 KB
+
+    var baseURL: URL?
+    private let session: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = 30
+        return URLSession(configuration: cfg)
+    }()
+
+    var token: String? {
+        get { Keychain.read("deviceToken") }
+        set { newValue == nil ? Keychain.delete("deviceToken") : Keychain.write("deviceToken", newValue!) }
+    }
+
+    // MARK: Pairing
+
+    struct PairingStart: Decodable { let pairing_id: String; let code: String; let claim_secret: String; let expires_in_s: Int }
+
+    func startPairing(label: String) async throws -> PairingStart {
+        try await json("POST", "/v0/pairing/start", body: ["device_label": label, "device_model": "iphone-companion"], auth: false)
+    }
+
+    /// Returns true once paired (token stored), false while still pending.
+    func claim(_ p: PairingStart) async throws -> Bool {
+        struct Claim: Decodable { let status: String; let token: String? }
+        let r: Claim = try await json("POST", "/v0/pairing/claim", body: ["pairing_id": p.pairing_id, "claim_secret": p.claim_secret], auth: false)
+        if r.status == "paired", let t = r.token { token = t; return true }
+        return false
+    }
+
+    // MARK: Recording upload
+
+    struct Recording: Decodable { let id: String; let status: String; let transcript: String?; let duration_s: Double? }
+
+    func uploadAndTranscribe(_ audio: Data, clientDuration: TimeInterval) async throws -> Recording {
+        let rec: Recording = try await json("POST", "/v0/recordings", body: [
+            "source": "phone", "container": "m4a", "codec": "aac", "sample_rate": 16000, "channels": 1,
+        ], extraHeaders: ["Idempotency-Key": UUID().uuidString])
+
+        var seq = 0
+        var offset = 0
+        while offset < audio.count {
+            let end = min(offset + Self.maxChunkBytes, audio.count)
+            try await putChunk(rec.id, seq: seq, data: audio.subdata(in: offset..<end))
+            offset = end
+            seq += 1
+        }
+        return try await json("POST", "/v0/recordings/\(rec.id)/complete", body: [
+            "chunk_count": seq, "total_bytes": audio.count, "client_duration_s": clientDuration,
+            "client_meta": ["track": "B", "recorder": "AVAudioRecorder"],
+        ])
+    }
+
+    private func putChunk(_ id: String, seq: Int, data: Data) async throws {
+        var lastError: Error?
+        for _ in 0..<3 {  // 1 try + 2 bounded retries; identical replays are idempotent server-side
+            do {
+                var req = try request("PUT", "/v0/recordings/\(id)/chunks/\(seq)")
+                req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+                req.httpBody = data
+                let (body, resp) = try await session.data(for: req)
+                try check(resp, body)
+                return
+            } catch let e as APIError where (400..<500).contains(e.status) {
+                throw e  // client errors will not succeed on retry
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError!
+    }
+
+    // MARK: Plumbing
+
+    private func request(_ method: String, _ path: String, auth: Bool = true) throws -> URLRequest {
+        guard let base = baseURL, base.scheme == "https" else { throw APIError(status: 0, body: "Server URL must be https://") }
+        var req = URLRequest(url: base.appendingPathComponent(path))
+        req.httpMethod = method
+        if auth {
+            guard let t = token else { throw APIError(status: 0, body: "Not paired") }
+            req.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization")
+        }
+        return req
+    }
+
+    private func json<T: Decodable>(_ method: String, _ path: String, body: [String: Any],
+                                    auth: Bool = true, extraHeaders: [String: String] = [:]) async throws -> T {
+        var req = try request(method, path, auth: auth)
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        extraHeaders.forEach { req.setValue($1, forHTTPHeaderField: $0) }
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, resp) = try await session.data(for: req)
+        try check(resp, data)
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func check(_ resp: URLResponse, _ data: Data) throws {
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            throw APIError(status: status, body: String(decoding: data, as: UTF8.self))
+        }
+    }
+}
+
+/// Minimal Keychain wrapper: the device token never goes to UserDefaults.
+enum Keychain {
+    private static func query(_ key: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: "agentflow.companion",
+         kSecAttrAccount as String: key]
+    }
+
+    static func write(_ key: String, _ value: String) {
+        delete(key)
+        var q = query(key)
+        q[kSecValueData as String] = Data(value.utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(q as CFDictionary, nil)
+    }
+
+    static func read(_ key: String) -> String? {
+        var q = query(key)
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: AnyObject?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        return String(decoding: d, as: UTF8.self)
+    }
+
+    static func delete(_ key: String) {
+        SecItemDelete(query(key) as CFDictionary)
+    }
+}
