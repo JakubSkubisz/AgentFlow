@@ -1,6 +1,7 @@
 // Acceptance criterion A1: record which capture formats the device reports as
 // supported, plus available filters, and post them to the backend.
 using Toybox.Audio;
+using Toybox.Communications;
 using Toybox.Lang;
 
 class FormatMatrix {
@@ -40,7 +41,7 @@ class FormatMatrix {
         }, method(:onReported));
     }
 
-    function onReported(responseCode as Lang.Number, data) as Void {
+    function onReported(responseCode as Lang.Number, data as Communications.ContentType or Null) as Void {
         Log.add("report " + responseCode);
     }
 }

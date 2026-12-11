@@ -1,6 +1,7 @@
 // Device pairing: request a code, show it, poll until a human confirms it on
 // the server (`scripts/agentflow-admin.sh pair-confirm <code>`), store token.
 using Toybox.Application.Storage;
+using Toybox.Communications;
 using Toybox.Lang;
 using Toybox.System;
 using Toybox.Timer;
@@ -29,7 +30,7 @@ class Pairing {
         );
     }
 
-    function onStart(responseCode as Lang.Number, data) as Void {
+    function onStart(responseCode as Lang.Number, data as Communications.ContentType or Null) as Void {
         if (responseCode != 200 || !(data instanceof Lang.Dictionary)) {
             Log.add("pair start failed " + responseCode);
             return;
@@ -56,7 +57,7 @@ class Pairing {
         Api.postJson("/v0/pairing/claim", { "pairing_id" => _id, "claim_secret" => _secret }, method(:onClaim));
     }
 
-    function onClaim(responseCode as Lang.Number, data) as Void {
+    function onClaim(responseCode as Lang.Number, data as Communications.ContentType or Null) as Void {
         _inFlight = false;
         if (responseCode == 200 && data instanceof Lang.Dictionary) {
             if ("paired".equals(data["status"])) {

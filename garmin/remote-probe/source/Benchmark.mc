@@ -66,7 +66,7 @@ class Benchmark {
         }
     }
 
-    function onResponse(responseCode as Lang.Number, data) as Void {
+    function onResponse(responseCode as Lang.Number, data as Communications.ContentType or Null) as Void {
         var ms = System.getTimer() - _t0;
         var size = SIZES[_sizeIdx];
         var good = responseCode == 200 && data instanceof Lang.Dictionary && data["received_bytes"] == size;
@@ -112,7 +112,7 @@ class Benchmark {
         Api.postJson("/v0/diagnostics/report", report, method(:onReported));
     }
 
-    function onReported(responseCode as Lang.Number, data) as Void {
+    function onReported(responseCode as Lang.Number, data as Communications.ContentType or Null) as Void {
         Log.add("report " + responseCode);
     }
 }

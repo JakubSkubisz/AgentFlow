@@ -104,7 +104,7 @@ class Recorder {
         );
     }
 
-    function onCreated(responseCode as Lang.Number, data) as Void {
+    function onCreated(responseCode as Lang.Number, data as Communications.ContentType or Null) as Void {
         if (responseCode != 200 || !(data instanceof Lang.Dictionary)) {
             Log.add("create failed " + responseCode);
             state = :idle;
@@ -182,7 +182,7 @@ class Recorder {
         _pump();
     }
 
-    function onError(error) as Void {
+    function onError(error as Audio.Capture.Error) as Void {
         Log.add("capture error " + error);
         if (error == Audio.Capture.CAPTURE_ERR_BACKGROUNDED) { Log.add("(backgrounded)"); }
         if (_timer != null) { _timer.stop(); _timer = null; }
@@ -224,7 +224,7 @@ class Recorder {
             "/v0/recordings/" + _recId + "/chunks/" + item[0], item[1], null, method(:onChunk));
     }
 
-    function onChunk(responseCode as Lang.Number, data) as Void {
+    function onChunk(responseCode as Lang.Number, data as Communications.ContentType or Null) as Void {
         _inFlight = false;
         if (responseCode == 200) {
             _queue = _queue.slice(1, null);
@@ -262,7 +262,7 @@ class Recorder {
         }, method(:onCompleted));
     }
 
-    function onCompleted(responseCode as Lang.Number, data) as Void {
+    function onCompleted(responseCode as Lang.Number, data as Communications.ContentType or Null) as Void {
         var latency = System.getTimer() - _tStop;
         state = :idle;
         if (responseCode == 200 && data instanceof Lang.Dictionary) {
@@ -289,7 +289,7 @@ class Recorder {
         Api.postJson("/v0/diagnostics/report", payload, method(:onReported));
     }
 
-    function onReported(responseCode as Lang.Number, data) as Void {
+    function onReported(responseCode as Lang.Number, data as Communications.ContentType or Null) as Void {
         System.println("report " + responseCode);
     }
 

@@ -14,8 +14,10 @@ Each phase starts only after the previous phase's acceptance criteria are met or
 
 ## Phase 0 remaining work
 - [x] User: install Python 3.12, uv, ffmpeg, cloudflared (backend suite green on 3.12)
-- [ ] User: install Connect IQ SDK + Monkey C extension, generate developer key, create backend/.env
-- [ ] Compile both probes; fix any compiler findings; fill GARMIN_COMPATIBILITY device table
+- [x] Connect IQ SDK 9.3.1 installed; JDK 21 installed; developer key generated in ~/.garmin
+- [ ] User: download fr265/fr570/fr970 device files in SDK Manager; create backend/.env
+- [x] Compile both probes (capture-probe: vivoactive6/venux1/fenix847mm; remote-probe test-compiled)
+- [ ] Compile remote-probe for fr265 once device file is installed
 - [ ] FR265 transport benchmark (T1–T3)
 - [ ] Research Connect IQ iOS companion SDK; build ios/CompanionProbe (Track B)
 - [ ] Acquire supported watch; run A1–A7

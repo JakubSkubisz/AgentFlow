@@ -20,12 +20,31 @@ tactix 8, quatix 8) · fenix 9 (all variants) · fenix E · Forerunner 70 / 170 
 
 Listing ≠ guaranteed capture. Always check `Audio.Capture.isFormatSupported` at runtime.
 
-## Device facts to fill from the SDK (`Devices/<id>/compiler.json`) — TODO after SDK install
-| Device | Product ID | CIQ API level | App memory | Display | Touch | Wi-Fi | Mic |
-|---|---|---|---|---|---|---|---|
-| Forerunner 265 | fr265? | ? | ? | ? | yes? | ? | not on Audio list |
-| Forerunner 570 | ? | ≥6.0.3? | ? | ? | ? | ? | on Audio list |
-| Forerunner 970 | fr970? | ≥6.0.3? | ? | ? | ? | ? | on Audio list |
+## Device facts from the SDK (`Devices/<id>/compiler.json`, SDK 9.3.1)
+Every installed device whose highest part-number CIQ version is ≥ 6.0.3:
+
+| Product ID | Device | CIQ | watch-app memory | Display |
+|---|---|---|---|---|
+| fenix843mm | fēnix 8 43mm | 6.0.3 | 768 KB | 416×416 AMOLED |
+| fenix847mm | fēnix 8 47/51mm, tactix 8, quatix 8 | 6.0.3 | 768 KB | 454×454 AMOLED |
+| fenix8pro47mm | fēnix 8 Pro 47/51mm / MicroLED | 6.0.3 | 768 KB | 454×454 AMOLED |
+| fenix8solar47mm / 51mm | fēnix 8 Solar | 6.0.3 | 768 KB | 260×260 / 280×280 MIP |
+| fenix943mm / 947mm | fēnix 9 | 6.0.3 | 768 KB | 416×416 / 454×454 AMOLED |
+| fenix9pro43mm / 47mm / 51mm | fēnix 9 Pro | 6.0.3 | 768 KB | 416 / 454 / 466 AMOLED |
+| fenix9prosolar47mm / 51mm | fēnix 9 Pro Solar | 6.0.3 | 768 KB | 260 / 280 MIP |
+| marq3 | MARQ Gen 3 | 6.0.3 | 768 KB | 454×454 AMOLED |
+| venu441mm / venu445mm | Venu 4 41 / 45mm, D2 Air X15 | 6.0.3 | 768 KB | 390 / 454 AMOLED |
+| venux1 | Venu X1 | 6.0.3 | 768 KB | 448×486 AMOLED (rectangular) |
+| vivoactive6 | vívoactive 6 | 6.0.3 | 768 KB | 390×390 AMOLED |
+
+Reference point below 6.0.3: `vivoactive5` = CIQ 5.2.0.
+
+**Forerunner device files (fr265, fr570, fr970) are not downloaded yet.** Download them in the
+SDK Manager, then add their rows here. In particular, the FR265's CIQ level decides whether
+raw `:body` uploads can work on it.
+
+Build status (compiler only, not run): capture-probe builds for vivoactive6, venux1 and
+fenix847mm. remote-probe builds when test-compiled against vivoactive5 and vivoactive6.
 
 ## Format matrix (filled from capture-probe "Format matrix" on hardware)
 Encoding of report entries: `container-codec-freq-channel` using API enum values
