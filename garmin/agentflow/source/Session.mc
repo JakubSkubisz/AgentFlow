@@ -122,7 +122,7 @@ class Session {
     // --- timeouts ---
 
     function onStartTimeout() as Void {
-        if (state == S_STARTING) { fail("Phone didn't respond. Open AgentFlow on your iPhone."); }
+        if (state == S_STARTING) { fail("Phone didn't respond. Open the iPhone app."); }
     }
 
     function onRecordCap() as Void {
@@ -130,7 +130,7 @@ class Session {
     }
 
     function onResultTimeout() as Void {
-        if (state == S_PROCESSING) { fail("No transcript yet. Check your phone and try again."); }
+        if (state == S_PROCESSING) { fail("No transcript. Check your phone."); }
     }
 
     function elapsedMs() {

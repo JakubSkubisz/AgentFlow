@@ -10,12 +10,12 @@ using Toybox.WatchUi;
 
 class AgentView extends WatchUi.View {
     const AGENTS = ["Claude", "Claude Code"];
-    const SUBS = ["Chat and answers", "Coding on your computer"];
+    const SUBS = ["Chat and answers", "On your computer"];
     var sel = 0;
     var cx = 0;
     var rowY = [0, 0];
     var rowW = 0;
-    const ROW_H = 64;
+    const ROW_H = 78;
 
     function initialize() { View.initialize(); }
 
@@ -23,8 +23,8 @@ class AgentView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         cx = w / 2;
-        rowW = w * 70 / 100;
-        rowY = [h * 42 / 100, h * 62 / 100];
+        rowW = w * 78 / 100;
+        rowY = [h * 41 / 100, h * 63 / 100];
         Theme.clear(dc);
         Theme.previewBadge(dc);
         Theme.text(dc, cx, h * 23 / 100, Gfx.FONT_XTINY, "Send to", Theme.MUTED);
@@ -32,10 +32,10 @@ class AgentView extends WatchUi.View {
             var on = i == sel;
             dc.setColor(on ? Theme.PURPLE : Theme.SURFACE, on ? Theme.PURPLE : Theme.SURFACE);
             dc.fillRoundedRectangle(cx - rowW / 2, rowY[i] - ROW_H / 2, rowW, ROW_H, 16);
-            Theme.text(dc, cx, rowY[i] - 11, Gfx.FONT_SMALL, AGENTS[i], on ? 0xEEEDFE : Theme.FG);
-            Theme.text(dc, cx, rowY[i] + 16, Gfx.FONT_XTINY, SUBS[i], on ? 0xCECBF6 : Theme.MUTED);
+            Theme.text(dc, cx, rowY[i] - 14, Gfx.FONT_TINY, AGENTS[i], on ? 0xEEEDFE : Theme.FG);
+            Theme.text(dc, cx, rowY[i] + 17, Gfx.FONT_XTINY, SUBS[i], on ? 0xCECBF6 : Theme.MUTED);
         }
-        Theme.text(dc, cx, h * 82 / 100, Gfx.FONT_XTINY, "Start to choose", Theme.MUTED);
+        Theme.text(dc, cx, h * 83 / 100, Gfx.FONT_XTINY, "Start to choose", Theme.MUTED);
     }
 }
 
@@ -208,7 +208,7 @@ class ApprovalView extends WatchUi.View {
         Theme.text(dc, cx, h * 56 / 100, Gfx.FONT_XTINY, "Expires in " + Theme.mmss(_left * 1000), Theme.MUTED);
         Theme.pill(dc, allowX, btnY, btnW, BTN_H, armed ? 0x97C459 : Theme.GREEN, armed ? "Confirm" : "Allow", armed ? 0x173404 : 0xEAF3DE);
         Theme.pill(dc, denyX, btnY, btnW, BTN_H, 0xA32D2D, "Deny", 0xFCEBEB);
-        Theme.text(dc, cx, h * 86 / 100, Gfx.FONT_XTINY, armed ? "Press start again" : "Start allows · back denies", Theme.MUTED);
+        Theme.text(dc, cx, h * 84 / 100, Gfx.FONT_XTINY, armed ? "Press start again" : "Back denies", Theme.MUTED);
     }
 }
 
@@ -256,9 +256,9 @@ class DoneView extends WatchUi.View {
             Theme.cross(dc, cx, h * 34 / 100, w * 10 / 100, Theme.MUTED);
         }
         Theme.text(dc, cx, h * 52 / 100, Gfx.FONT_MEDIUM, ok ? "Done" : "Stopped", Theme.FG);
-        Theme.wrapped(dc, cx, h * 63 / 100, w * 70 / 100, h * 10 / 100, Gfx.FONT_XTINY, summary, Theme.MUTED);
-        Theme.wrapped(dc, cx, h * 77 / 100, w * 62 / 100, h * 12 / 100, Gfx.FONT_XTINY, "Sample flow. Nothing was sent to an agent.", Theme.AMBER);
-        Theme.text(dc, cx, h * 89 / 100, Gfx.FONT_XTINY, "Start for home", Theme.MUTED);
+        Theme.wrapped(dc, cx, h * 62 / 100, w * 76 / 100, h * 9 / 100, Gfx.FONT_XTINY, summary, Theme.MUTED);
+        Theme.text(dc, cx, h * 73 / 100, Gfx.FONT_XTINY, "Sample only. Nothing sent.", Theme.AMBER);
+        Theme.text(dc, cx, h * 84 / 100, Gfx.FONT_XTINY, "Start for home", Theme.MUTED);
     }
 }
 

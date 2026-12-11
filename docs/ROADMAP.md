@@ -26,8 +26,8 @@ Each phase starts only after the previous phase's acceptance criteria are met or
 - [ ] Go/no-go review
 
 ## Phase 1 acceptance criteria
-- [ ] `garmin/agentflow` builds without warnings for fr265, fr265s, fr570 (42/47), fr970.
-- [ ] All nine screens implemented, dark, readable on 416×416 round; checked in the simulator (labelled *simulator only*).
+- [x] `garmin/agentflow` builds without warnings for fr265, fr265s, fr570 (42/47), fr970.
+- [x] All nine screens implemented, dark, readable on 416×416 round; checked in the simulator (*simulator only*, docs/images/phase1-screens-fr265-simulator.png).
 - [ ] Every action reachable by buttons **and** by touch on touch devices.
 - [ ] Voice loop driven through the screens on hardware (FR265 + iPhone): Home → Recording → Processing → Review, 10 runs without a crash.
 - [ ] Recording screen appears only after the phone confirms it is recording (fixes first-word clipping); haptic cue where supported.

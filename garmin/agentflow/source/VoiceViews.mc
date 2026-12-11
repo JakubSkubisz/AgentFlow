@@ -110,8 +110,9 @@ class RecordingView extends WatchUi.View {
         dc.setPenWidth(1);
         var on = (_tick / 2) % 2 == 0;
         dc.setColor(on ? Theme.RED : 0x791F1F, on ? Theme.RED : 0x791F1F);
-        dc.fillCircle(cx - w * 11 / 100, h * 30 / 100, 9);
-        Theme.text(dc, cx + w * 3 / 100, h * 30 / 100, Gfx.FONT_SMALL, "Listening", 0xF09595);
+        var lw = dc.getTextWidthInPixels("Listening", Gfx.FONT_SMALL);
+        dc.fillCircle(cx - lw / 2 - 8, h * 30 / 100, 9);
+        Theme.text(dc, cx + 12, h * 30 / 100, Gfx.FONT_SMALL, "Listening", 0xF09595);
         Theme.text(dc, cx, h * 50 / 100, Gfx.FONT_NUMBER_MEDIUM, Theme.mmss(ms), Theme.FG);
         Theme.text(dc, cx, h * 70 / 100, Gfx.FONT_XTINY, s.micName() + " mic", Theme.MUTED);
         Theme.text(dc, cx, h * 82 / 100, Gfx.FONT_XTINY, "Start or tap to stop", Theme.MUTED);
@@ -186,15 +187,15 @@ class ReviewView extends WatchUi.View {
         var h = dc.getHeight();
         var cx = w / 2;
         btnW = w * 30 / 100;
-        btnY = h * 77 / 100;
+        btnY = h * 72 / 100;
         sendX = cx - btnW / 2 - 6;
         redoX = cx + btnW / 2 + 6;
         Theme.clear(dc);
         Theme.text(dc, cx, h * 15 / 100, Gfx.FONT_XTINY, "You said", Theme.MUTED);
-        Theme.wrapped(dc, cx, h * 43 / 100, w * 76 / 100, h * 42 / 100, Gfx.FONT_SMALL, Nav.session.transcript, Theme.FG);
+        Theme.wrapped(dc, cx, h * 42 / 100, w * 80 / 100, h * 40 / 100, Gfx.FONT_TINY, Nav.session.transcript, Theme.FG);
         Theme.pill(dc, sendX, btnY, btnW, BTN_H, Theme.GREEN, "Send", 0xEAF3DE);
         Theme.pill(dc, redoX, btnY, btnW, BTN_H, Theme.SURFACE, "Redo", Theme.FG);
-        Theme.text(dc, cx, h * 91 / 100, Gfx.FONT_XTINY, "Start sends · down redoes", Theme.MUTED);
+        Theme.text(dc, cx, h * 84 / 100, Gfx.FONT_XTINY, "Down to redo", Theme.MUTED);
     }
 }
 
@@ -235,7 +236,7 @@ class ErrorView extends WatchUi.View {
         btnY = h * 76 / 100;
         Theme.clear(dc);
         Theme.cross(dc, cx, h * 24 / 100, w * 8 / 100, Theme.RED);
-        Theme.wrapped(dc, cx, h * 50 / 100, w * 74 / 100, h * 30 / 100, Gfx.FONT_SMALL, Nav.session.error, Theme.FG);
+        Theme.wrapped(dc, cx, h * 50 / 100, w * 80 / 100, h * 34 / 100, Gfx.FONT_TINY, Nav.session.error, Theme.FG);
         Theme.pill(dc, cx, btnY, btnW, BTN_H, Theme.SURFACE, "Try again", Theme.FG);
     }
 }

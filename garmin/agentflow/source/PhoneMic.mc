@@ -22,7 +22,7 @@ class PhoneMic {
     // null when ready, otherwise a user-facing reason.
     function readyError() {
         if (!System.getDeviceSettings().phoneConnected) {
-            return "Phone not connected. Check Bluetooth and Garmin Connect.";
+            return "Phone not connected. Check Bluetooth.";
         }
         return null;
     }

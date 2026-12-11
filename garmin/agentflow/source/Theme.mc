@@ -58,12 +58,13 @@ module Theme {
     // Microphone glyph built from primitives (no bitmap needed).
     function mic(dc, cx, cy, s, color) {
         dc.setColor(color, Gfx.COLOR_TRANSPARENT);
-        var bw = s * 36 / 100;
-        var bh = s * 56 / 100;
-        dc.fillRoundedRectangle(cx - bw / 2, cy - bh / 2 - s * 10 / 100, bw, bh, bw / 2);
+        var bw = s * 32 / 100;
+        var bh = s * 58 / 100;
+        dc.fillRoundedRectangle(cx - bw / 2, cy - bh / 2 - s * 14 / 100, bw, bh, bw / 2);
         dc.setPenWidth(Math.ceil(s / 14.0).toNumber());
-        dc.drawArc(cx, cy - s * 4 / 100, s * 32 / 100, Gfx.ARC_CLOCKWISE, 180, 0);
-        dc.drawLine(cx, cy + s * 28 / 100, cx, cy + s * 42 / 100);
+        // Cradle under the capsule: 180 -> 360 counter-clockwise passes 270 (bottom).
+        dc.drawArc(cx, cy - s * 6 / 100, s * 30 / 100, Gfx.ARC_COUNTER_CLOCKWISE, 180, 0);
+        dc.drawLine(cx, cy + s * 24 / 100, cx, cy + s * 42 / 100);
         dc.drawLine(cx - s * 16 / 100, cy + s * 42 / 100, cx + s * 16 / 100, cy + s * 42 / 100);
         dc.setPenWidth(1);
     }
