@@ -34,3 +34,56 @@ Each phase starts only after the previous phase's acceptance criteria are met or
 - [ ] Clear errors for: phone disconnected, phone app not open, server unreachable, timeout. No unbounded waits.
 - [ ] Unsupported hardware handled: devices without phone link or touch get a usable layout or a clear message.
 - [ ] Screens 5–8 visibly marked "Preview" until real agents exist (Phase 3–4).
+
+## Ideas from wearable research (2026-12-11)
+These are **proposals only**: nothing here is built or verified, and each item still goes through the normal phase gate.
+Items marked ⚠️ conflict with a rule in `CLAUDE.md` and need a user decision and an ADR first.
+
+**Why this matters:** none of the products reviewed lets you approve Claude Code actions from a watch.
+- Sandbar's Claude Code example leaves permission prompts at the keyboard.
+- Claude for Apple Watch (December 2026) is chat only.
+- Happy, Cursor and Codex let you approve from the phone, not the wrist.
+
+Approving agent actions from the wrist, away from the desk, is AgentFlow's opening.
+
+### Next (fits Phases 1–3)
+| # | Idea | Inspired by | Phase | Notes |
+|---|---|---|---|---|
+| 1 | **Hold-to-talk:** hold START to record, release to send, no lock mode | Pebble Index 01, Sandbar Stream | 1 | Already offered in HANDOFF. The mic is live only while held, which is also the privacy story. Keep tap-start/tap-stop as an option for long dictation; Claude Code `/voice` offers both. |
+| 2 | **Mode switch:** UP/DOWN on Home picks Ask Claude · Claude Code · Dictate to Mac | Stream swipe (Dictation/Chat); Pebble double-press-hold | 1 (UI), 3 (wiring) | Show the active mode on Home. Use physical buttons: reviewers criticise gestures that get misread (Even Realities R1 ring). |
+| 3 | **Haptic vocabulary:** distinct patterns for saved, started, ready to talk, needs approval (strong), done (soft), error. Add a Settings → Test haptics screen | Stream haptics; Claude Code Remote Control ("needs action" vs "FYI") | 1 | Forerunners run one fixed duty cycle (Attention docs), so vary the count and length of buzzes, not their strength. |
+| 4 | **Short-utterance guard:** transcripts under 3 words always need an explicit Send | Claude Code `/voice` | 2 | Stops sends from stray presses; B2 recorded one 1.6 s empty clip. |
+| 5 | **Personal word list, context hints and cleanup level:** pass a word list and the project name and git branch to transcription; offer casual → formal cleanup | Stream Dictionary and Tone; Claude Code `/voice` | 2 | The original transcript stays separate from the cleaned text (`CLAUDE.md`). |
+| 6 | **Route by spoken name:** "Claude Code, …" picks the agent. The watch shows the target before Send and confirms "Sent to Claude Code" | Stream folders; Pebble community `ring-router` | 3 | Falls back to the default agent. Never sends without Review. |
+| 7 | **Offline queue with automatic retry:** show "N waiting" on the watch and phone | Stream makes you resend by hand; Pebble delayed-note bug (mobileapp #448) | 2–3 | Bounded queue and retries, as the existing rules require. |
+| 8 | **Stable, outbound-only connection:** a named Cloudflare tunnel or Tailscale instead of a quick tunnel | Stream and Pebble bridges; `pebble-agent-gateway` | 2 | Fixes the URL that changes every session and forces a rebuild of both apps (HANDOFF §3). The backend still binds to 127.0.0.1. |
+
+### Later (Phases 3–5)
+| # | Idea | Inspired by | Phase | Notes |
+|---|---|---|---|---|
+| 9 | **Approvals on the wrist for Claude Code sessions the bridge starts:** the Agent SDK `can_use_tool` / PermissionRequest hook waits until the watch answers. Show a short request ID, the tool name and a preview of about 200 characters. The first answer, watch or desk, wins; on expiry the default is Deny | `claude-watch`; Claude Code permission relay (Channels); Remote Control | 4–5 | Fits `CLAUDE.md`: the bridge owns the sessions it starts, and native prompts are relayed, never bypassed. ⚠️ Relaying prompts from *existing interactive* sessions (Channels or Remote Control) would break the "do not remote-control arbitrary interactive sessions" rule. Needs a user decision and an ADR. |
+| 10 | **Allow once / Always allow / Show details** on approvals | Claude for Apple Watch (third-party report) | 5 | "Always allow" writes a scoped allow rule on the Mac. Never offered for dangerous tools. |
+| 11 | **Presence-aware buzzing:** no buzz while the Mac is unlocked and in use | Remote Control `CLAUDE_CLIENT_PRESENCE_FILE` | 4 | Mac side only. |
+| 12 | **Signed ingest:** HMAC with a timestamp window, dedupe by interaction ID, re-confirm commands older than about 5 minutes, and report each task as done, failed, partial or unknown | Stream webhook; `DaveLinger/ring-router` | 5 | Extends the existing idempotency keys and replay detection. |
+| 13 | **Dictate into the Mac:** a menu-bar helper types the transcript at the cursor using the Accessibility permission, and copies it to the clipboard if typing fails | Stream Universal Dictation | 2–3 (new component) | New Mac app. Stream has no clipboard fallback. Words appearing as you speak is a later step. |
+| 14 | **Spoken answers:** read "What did Claude say?" through earbuds or the phone when the reply is too long for the watch | Stream Chat; Happy voice calls | 3 | Optional; text stays the default. |
+| 15 | **Status at a glance:** a Connect IQ glance and an iPhone Live Activity for running tasks | Cursor for iOS (Live Activities) | 3–4 | |
+| 16 | **AgentFlow MCP server:** lets Claude search your voice tasks and results | Stream MCP; Pebble actions exposed as MCP tools | 4+ | Read-only first. |
+
+### Track A follow-ups (need an FR570 or FR970)
+| # | Idea | Inspired by | Phase | Notes |
+|---|---|---|---|---|
+| 17 | **Capture on the watch, sync later:** record with `Audio.Capture`, keep a bounded buffer, upload when the phone link returns | Pebble Index 01 (stores about 5 minutes on the ring and syncs when in range) | A | The phone only receives Bluetooth data, so the iOS rule against starting the mic in the background stops mattering. Capture itself is foreground-only (`CAPTURE_ERR_BACKGROUNDED`). Measure transfer on hardware first. |
+| 18 | **Highlight press:** a press during a long recording marks the key instruction for cleanup | Plaud NotePin S | A / 2 | |
+
+### Needs a decision
+| # | Idea | Inspired by | Phase | Notes |
+|---|---|---|---|---|
+| 19 | ⚠️ **Keep raw audio briefly** so Redo can re-transcribe without speaking again; delete it on Send or after N minutes | Pebble keeps raw audio | 2 | Conflicts with "raw audio deleted after transcription by default". Needs a user decision and an ADR. |
+| 20 | **Hands-free start:** Garmin Phone Assistant → Siri → an AgentFlow shortcut | Garmin Phone Assistant | ? | Untested: it isn't known whether Siri shortcuts run through Garmin's relay. Garmin stays the only watch platform. |
+
+### Sources
+- Sandbar: [Universal Dictation](https://support.sandbar.com/hc/en-us/articles/55221835967124-What-is-Universal-Dictation), [haptics](https://support.sandbar.com/hc/en-us/articles/52159343428116-Understand-your-Ring-s-haptics), [Claude Code bridge](https://support.sandbar.com/hc/en-us/articles/56309941572884-Connect-Stream-to-Claude-Code), [webhook](https://support.sandbar.com/hc/en-us/articles/55372315664404-Set-up-Stream-Webhook), [MCP](https://support.sandbar.com/hc/en-us/articles/55221918505492-Set-up-Stream-MCP)
+- Pebble: [Index 01](https://repebble.com/index), [Index 01 getting started](https://help.repebble.com/en/articles/15434751-index-01-getting-started-guide), [open-source app](https://github.com/coredevices/mobileapp), [ring-router](https://github.com/DaveLinger/ring-router), [pebble-agent-gateway](https://github.com/sarfata/pebble-agent-gateway)
+- Coding agents: [Claude Code Remote Control](https://code.claude.com/docs/en/remote-control), [Claude Code voice dictation](https://code.claude.com/docs/en/voice-dictation), [Channels permission relay](https://www.agentpatterns.ai/tools/claude/channels-permission-relay/index.md), [claude-watch](https://github.com/shobhit99/claude-watch), [Happy](https://github.com/slopus/happy), [Cursor for iOS](https://cursor.com/blog/ios-mobile-app)
+- Other: [Claude for Apple Watch](https://techcrunch.com/2026/12/01/you-can-now-use-claude-by-talking-to-your-apple-watch/), [Plaud NotePin S](https://www.engadget.com/ai/plauds-latest-ai-wearable-has-a-button-for-flagging-key-moments-170000172.html), [Even Realities G2 review](https://engadget.com/2288658/even-realities-g2-smart-glasses-review)
