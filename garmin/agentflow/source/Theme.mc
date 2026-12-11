@@ -31,8 +31,15 @@ module Theme {
     }
 
     // Wraps and truncates text into a box centred on (cx, cy).
+    // Wraps str into a w×h box. If it doesn't fit in `font`, drops to
+    // FONT_XTINY before truncating (fitTextToArea returns null when the text
+    // doesn't fit and truncate is false).
     function wrapped(dc, cx, cy, w, h, font, str, color) {
-        var s = Gfx.fitTextToArea(str, font, w, h, true);
+        var s = Gfx.fitTextToArea(str, font, w, h, false);
+        if (s == null) {
+            font = Gfx.FONT_XTINY;
+            s = Gfx.fitTextToArea(str, font, w, h, true);
+        }
         if (s != null) { text(dc, cx, cy, font, s, color); }
     }
 

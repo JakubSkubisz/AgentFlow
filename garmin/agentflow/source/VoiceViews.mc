@@ -233,10 +233,10 @@ class ErrorView extends WatchUi.View {
         var h = dc.getHeight();
         cx = w / 2;
         btnW = w * 40 / 100;
-        btnY = h * 76 / 100;
+        btnY = h * 77 / 100;
         Theme.clear(dc);
-        Theme.cross(dc, cx, h * 24 / 100, w * 8 / 100, Theme.RED);
-        Theme.wrapped(dc, cx, h * 50 / 100, w * 80 / 100, h * 34 / 100, Gfx.FONT_TINY, Nav.session.error, Theme.FG);
+        Theme.cross(dc, cx, h * 22 / 100, w * 8 / 100, Theme.RED);
+        Theme.wrapped(dc, cx, h * 49 / 100, w * 84 / 100, h * 38 / 100, Gfx.FONT_TINY, Nav.session.error, Theme.FG);
         Theme.pill(dc, cx, btnY, btnW, BTN_H, Theme.SURFACE, "Try again", Theme.FG);
     }
 }
