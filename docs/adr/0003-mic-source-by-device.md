@@ -1,6 +1,6 @@
 # ADR 0003 — Microphone source chosen by device capability
 
-- Status: accepted (the user chose the direction on 2026-12-11). Each part below is still *unverified* until it is tested on hardware.
+- Status: accepted (the user chose the direction on 2026-12-11), amended by ADR 0004 (one iPhone app for all watches). Each part below is still *unverified* until it is tested on hardware.
 - Context:
   - Many target watches have no microphone. The Forerunner 265 is not on the `Toybox.Audio` device list (docs/GARMIN_COMPATIBILITY.md).
   - Track B works on hardware, but the iPhone app must be open in the foreground. iOS blocks *starting* the mic from the background (`cannotStartRecording`).
@@ -12,7 +12,7 @@ The app picks its microphone at runtime. Both sources implement the existing int
 
 | Device | Mic source | How audio leaves the watch |
 |---|---|---|
-| Has `Audio.Capture`: `(Toybox has :Audio) && (Audio has :Capture)` and `Audio.Capture.isFormatSupported(fmt)` | **WatchMic** (Track A) | `makeWebRequest` through Garmin Connect, so the AgentFlow iPhone app is **not needed** |
+| Has `Audio.Capture`: `(Toybox has :Audio) && (Audio has :Capture)` and `Audio.Capture.isFormatSupported(fmt)` | **WatchMic** (Track A) | Chunks sent to the **AgentFlow iPhone app** with `Communications.transmit` (amended by ADR 0004). Fallback: `makeWebRequest` through Garmin Connect straight to the backend |
 | No `Audio.Capture` (e.g. FR265) | **PhoneMic** (Track B) | Watch START → companion app records → HTTPS |
 
 - **Settings → Microphone:** Auto (default), Watch, or iPhone. The override is for testing and for watches whose mic performs badly.
@@ -39,7 +39,8 @@ In order of preference:
 ### WatchMic notes
 - Capture is foreground-only (`CAPTURE_ERR_BACKGROUNDED`).
 - Upload chunks as they arrive, one request in flight, with bounded retries and queue (CLAUDE.md).
-- FR265 needed base64-in-JSON at ≤16 KB per request. Measure again on CIQ 6.0.3 devices, where raw `ByteArray` bodies may work.
+- `Communications.transmit` has no documented size limit, only watch memory, according to a Garmin forum answer that is not official. Measure chunk size, throughput and reliability on hardware.
+- Fallback path: FR265 needed base64-in-JSON at ≤16 KB per `makeWebRequest`. Measure again on CIQ 6.0.3 devices, where raw `ByteArray` bodies may work.
 - Later: keep a bounded buffer on the watch and sync when the phone link returns (Pebble Index 01 pattern).
 
 ## Consequences

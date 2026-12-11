@@ -53,9 +53,20 @@ Decided 2026-12-11: watches with a mic use it, and watches without one use the i
 - [ ] **Push to Talk experiment:** does a Connect IQ message start `requestBeginTransmitting` while the app is backgrounded or suspended? Needs the paid Apple Developer Program. Record the result in TECHNICAL_VALIDATION.
 - [ ] **WatchMic (Track A, needs FR570/970):**
   - run A1–A7;
-  - measure upload size limits on CIQ 6.0.3 (raw `ByteArray` vs base64);
-  - confirm the voice loop works with the AgentFlow iPhone app closed.
+  - send audio chunks to the iPhone app with `Communications.transmit` and measure chunk size, throughput, memory and link drops (ADR 0004);
+  - buffer on the watch while the phone is out of reach;
+  - fallback: `makeWebRequest` to the backend, then measure upload limits on CIQ 6.0.3 (raw `ByteArray` vs base64).
 - [ ] **Desk mode** (with the Mac dictation helper): START → Mac backend → Mac mic.
+
+## One app and a Thoughts library (ADR 0004)
+Decided 2026-12-11: every watch connects to the AgentFlow iPhone app, which keeps every capture, as Pebble's app does.
+
+- [ ] **Library data model:** time, source, original transcript, cleaned text, destination (note / Claude / Claude Code), status, result. Stored on the phone and synced to the Mac backend.
+- [ ] **Library screen:** list, search, filters (destination, status), pin, delete, share/export as text or Markdown.
+- [ ] **Offline queue:** save first, transcribe and send when online; bounded automatic retries; "N waiting" shown in the app and on the watch.
+- [ ] **Two actions on the watch:** default = save as a thought; Ask = send to Claude or Claude Code (Review choice or the mode switch).
+- [ ] **Fallback sync:** captures that reach the backend directly (Garmin Connect path) appear in the library.
+- [ ] **Decision:** keep raw audio for replay or re-transcription, or not (idea #19, needs an ADR).
 
 ## Ideas from wearable research (2026-12-11)
 These are **proposals only**: nothing here is built or verified, and each item still goes through the normal phase gate.

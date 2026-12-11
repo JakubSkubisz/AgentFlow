@@ -68,6 +68,15 @@ The user chose this on 2026-12-11: watches **with** a mic use it, and watches **
   3. **Desk mode — later.** START calls the Mac backend through Garmin Connect, and the Mac records with its own mic.
 - **Ruled out:** `AudioRecordingIntent` (Shortcuts, Action Button). It can't start recording from the background.
 
+### Decided: one iPhone app for all watches, with a Thoughts library (docs/adr/0004-one-app-thoughts-library.md)
+- **Watches with a mic also go through the AgentFlow iPhone app.**
+  - Audio chunks travel over `Communications.transmit`.
+  - The watch buffers while the phone is out of reach.
+  - Garmin Connect `makeWebRequest` is the fallback.
+- **Every capture is saved** in the app's library, Pebble-style: search, filters, export, offline queue with auto-retry.
+- **Watch actions:** default is "save as a thought"; sending to Claude or Claude Code is the Ask action.
+- **Not measured yet:** `transmit` throughput and reliability for audio. Test on an FR570/970 before relying on it.
+
 ## 3. Starting a test session (the tunnel URL changes every time)
 
 The backend and quick tunnel ran as background tasks of the old session and will be gone.
