@@ -6,7 +6,12 @@ import SwiftUI
 /// Phone -> watch:  {"type": "state" | "transcript" | "error", "text": String}
 @MainActor
 final class Coordinator: ObservableObject {
-    @Published var serverURL: String = UserDefaults.standard.string(forKey: "serverURL") ?? "" {
+    /// Saved URL, else the one baked in at build time (AGENTFLOW_SERVER_URL build setting; not a secret).
+    @Published var serverURL: String = {
+        if let saved = UserDefaults.standard.string(forKey: "serverURL"), !saved.isEmpty { return saved }
+        let baked = Bundle.main.object(forInfoDictionaryKey: "AgentFlowDefaultServerURL") as? String ?? ""
+        return baked.hasPrefix("https://") ? baked : ""
+    }() {
         didSet { UserDefaults.standard.set(serverURL, forKey: "serverURL"); backend.baseURL = URL(string: serverURL) }
     }
     @Published var watchStatus = "No watch selected"
