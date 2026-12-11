@@ -125,13 +125,37 @@ final class Coordinator: ObservableObject {
                 link.send(["type": "transcript", "text": String(text.prefix(400))]) { [weak self] res in
                     Task { @MainActor in self?.append("sent to watch: \(res)") }
                 }
-            } catch { reportError("Upload: \(error.localizedDescription)") }
+            } catch { reportError("Upload: \(error.localizedDescription)", watchText: Self.watchMessage(for: error)) }
         }
     }
 
-    private func reportError(_ text: String) {
+    /// Plain words for the watch screen; the technical detail stays in the phone log.
+    static func watchMessage(for error: Error) -> String {
+        if let e = error as? APIError {
+            switch e.status {
+            case 401, 403: return "Phone not paired with the server. Pair again in the iPhone app."
+            case 413: return "Recording too long. Try a shorter one."
+            case 429: return "Too many tries. Wait a minute."
+            case 502, 503, 504, 530: return "Server not reachable. Is your computer on?"
+            default: return "Server error. Try again."
+            }
+        }
+        if let e = error as? URLError {
+            switch e.code {
+            case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
+                return "Phone has no internet."
+            case .timedOut: return "Server took too long. Try again."
+            case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+                return "Server not reachable. Is your computer on?"
+            default: break
+            }
+        }
+        return "Upload failed. Try again."
+    }
+
+    private func reportError(_ text: String, watchText: String? = nil) {
         append(text)
-        link.send(["type": "error", "text": String(text.prefix(120))])
+        link.send(["type": "error", "text": String((watchText ?? text).prefix(120))])
     }
 
     private func append(_ line: String) {
