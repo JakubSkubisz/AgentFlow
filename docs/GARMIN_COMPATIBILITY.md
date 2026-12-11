@@ -39,12 +39,21 @@ Every installed device whose highest part-number CIQ version is ≥ 6.0.3:
 
 Reference point below 6.0.3: `vivoactive5` = CIQ 5.2.0.
 
-**Forerunner device files (fr265, fr570, fr970) are not downloaded yet.** Download them in the
-SDK Manager, then add their rows here. In particular, the FR265's CIQ level decides whether
-raw `:body` uploads can work on it.
+Forerunners (device files downloaded later):
 
-Build status (compiler only, not run): capture-probe builds for vivoactive6, venux1 and
-fenix847mm. remote-probe builds when test-compiled against vivoactive5 and vivoactive6.
+| Product ID | Device | CIQ | watch-app memory | Display | Audio.Capture |
+|---|---|---|---|---|---|
+| fr265 | Forerunner 265 | **5.2.0** | 768 KB | 416×416 AMOLED | no |
+| fr265s | Forerunner 265s | **5.2.0** | 768 KB | 360×360 AMOLED | no |
+| fr57042mm | Forerunner 570 42mm | 6.0.3 | 768 KB | 390×390 AMOLED | listed |
+| fr57047mm | Forerunner 570 47mm | 6.0.3 | 768 KB | 454×454 AMOLED | listed |
+| fr970 | Forerunner 970 | 6.0.3 | 768 KB | 454×454 AMOLED | listed |
+
+**FR265 is CIQ 5.2.0, below 6.0.3.** A raw ByteArray `:body` may be unavailable on it, so the
+FR265 benchmark runs both raw and base64 modes, and the results decide which mode is used.
+
+Build status (compiler only, not run): capture-probe builds for fr57042mm, fr57047mm, fr970,
+vivoactive6, venux1 and fenix847mm. remote-probe builds for fr265 and fr265s.
 
 ## Format matrix (filled from capture-probe "Format matrix" on hardware)
 Encoding of report entries: `container-codec-freq-channel` using API enum values
