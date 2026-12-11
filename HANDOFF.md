@@ -49,6 +49,18 @@ Options offered, which the user hasn't chosen yet:
 - **Phase 3:** make Send call Claude for real.
 - **Track A:** once a supported watch is bought.
 
+### User question: can the phone record while closed or in the background?
+iOS blocks **starting** the mic from the background (`AVAudioSession` error `cannotStartRecording`,
+a privacy rule). Options given to the user, none built yet:
+
+1. **Always-listening session (recommended next, free).** Start the mic in the foreground once and keep it running in the background (`audio` background mode). Watch start/stop marks a slice of the stream, and only that slice is uploaded.
+   - Costs: the orange mic dot stays on, more battery.
+   - Phone calls and other audio interrupt the session, and it can't restart from the background.
+2. **Apple Push to Talk framework.** Apple DTS says a Bluetooth-authorized app can call `requestBeginTransmitting` from a BLE accessory event in the background.
+   - **Unverified** whether Connect IQ SDK messages qualify.
+   - Needs the push-to-talk entitlement, probably the paid developer program. Must be tested on hardware.
+3. **Track A (watch mic).** The way the Pebble Index 01 ring works. The real fix.
+
 ## 3. Starting a test session (the tunnel URL changes every time)
 
 The backend and quick tunnel ran as background tasks of the old session and will be gone.
