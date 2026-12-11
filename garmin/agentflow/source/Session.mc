@@ -1,0 +1,159 @@
+// Voice-capture state machine. Owns timeouts so no state can wait forever.
+// The microphone is pluggable: PhoneMic today (Track B); a native
+// Audio.Capture source can implement the same start/stop/cancel later.
+using Toybox.Lang;
+using Toybox.System;
+using Toybox.Timer;
+
+enum {
+    S_IDLE,
+    S_STARTING,     // asked the mic to start, waiting for confirmation
+    S_RECORDING,
+    S_PROCESSING,   // stopped, waiting for the transcript
+    S_REVIEW,
+    S_ERROR
+}
+
+class Session {
+    const START_TIMEOUT_MS = 6000;
+    const RESULT_TIMEOUT_MS = 30000;
+    const MAX_RECORD_MS = 31000;    // phone caps at 30 s and stops by itself
+
+    var state = S_IDLE;
+    var transcript = "";
+    var error = "";
+    var recordStartedAt = 0;
+    var stoppedAt = 0;
+    var lastLatencyMs = -1;
+    var mic = null;
+
+    hidden var _timer = null;
+
+    function initialize() {
+        mic = new PhoneMic(self);
+    }
+
+    function micName() {
+        return mic.name();
+    }
+
+    function start() {
+        if (state == S_STARTING || state == S_RECORDING || state == S_PROCESSING) { return; }
+        var ready = mic.readyError();
+        if (ready != null) {
+            fail(ready);
+            return;
+        }
+        transcript = "";
+        state = S_STARTING;
+        _arm(START_TIMEOUT_MS, method(:onStartTimeout));
+        mic.start();
+        Nav.recording();
+    }
+
+    function stop() {
+        if (state == S_STARTING) {
+            cancel();
+            return;
+        }
+        if (state != S_RECORDING) { return; }
+        mic.stop();
+        _toProcessing();
+    }
+
+    function cancel() {
+        _disarm();
+        if (state == S_STARTING || state == S_RECORDING) { mic.cancel(); }
+        state = S_IDLE;
+        Nav.home();
+    }
+
+    function discard() {
+        _disarm();
+        state = S_IDLE;
+        transcript = "";
+        Nav.home();
+    }
+
+    function fail(msg) {
+        _disarm();
+        if (state == S_STARTING || state == S_RECORDING) { mic.cancel(); }
+        state = S_ERROR;
+        error = msg;
+        Theme.buzz(300);
+        Nav.error();
+    }
+
+    // --- mic callbacks ---
+
+    function onMicStarted() as Void {
+        if (state != S_STARTING) { return; }
+        state = S_RECORDING;
+        recordStartedAt = System.getTimer();
+        _arm(MAX_RECORD_MS, method(:onRecordCap));
+        Theme.buzz(120);
+        Nav.refresh();
+    }
+
+    // The mic stopped by itself (e.g. phone's 30 s cap).
+    function onMicStopped() as Void {
+        if (state == S_RECORDING) { _toProcessing(); }
+    }
+
+    function onTranscript(text) as Void {
+        if (state != S_PROCESSING && state != S_RECORDING) { return; }
+        _disarm();
+        lastLatencyMs = stoppedAt > 0 ? System.getTimer() - stoppedAt : -1;
+        if (text == null || text.length() == 0) {
+            fail("Didn't catch that. Try again.");
+            return;
+        }
+        transcript = text;
+        state = S_REVIEW;
+        Theme.buzz(80);
+        Nav.review();
+    }
+
+    function onMicError(msg) as Void {
+        if (state == S_IDLE || state == S_REVIEW || state == S_ERROR) { return; }
+        fail(msg);
+    }
+
+    // --- timeouts ---
+
+    function onStartTimeout() as Void {
+        if (state == S_STARTING) { fail("Phone didn't respond. Open AgentFlow on your iPhone."); }
+    }
+
+    function onRecordCap() as Void {
+        if (state == S_RECORDING) { stop(); }
+    }
+
+    function onResultTimeout() as Void {
+        if (state == S_PROCESSING) { fail("No transcript yet. Check your phone and try again."); }
+    }
+
+    function elapsedMs() {
+        return state == S_RECORDING ? System.getTimer() - recordStartedAt : 0;
+    }
+
+    hidden function _toProcessing() {
+        state = S_PROCESSING;
+        stoppedAt = System.getTimer();
+        _arm(RESULT_TIMEOUT_MS, method(:onResultTimeout));
+        Nav.processing();
+    }
+
+    hidden function _arm(ms, cb) {
+        _disarm();
+        _timer = new Timer.Timer();
+        _timer.start(cb, ms, false);
+    }
+
+    hidden function _disarm() {
+        if (_timer != null) {
+            _timer.stop();
+            _timer = null;
+        }
+    }
+}

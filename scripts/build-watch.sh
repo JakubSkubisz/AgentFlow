@@ -36,10 +36,12 @@ open(p, "w").write(s)
 EOF
 fi
 
+tour=false; [ -n "${AGENTFLOW_TOUR:-}" ] && tour=true
 mkdir -p "$tmp/config"
 cat > "$tmp/config/BuildConfig.mc" <<EOF
 module BuildConfig {
     const DEFAULT_SERVER_URL = "$url";
+    const TOUR = $tour;
 }
 EOF
 

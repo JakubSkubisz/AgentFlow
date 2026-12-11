@@ -11,6 +11,9 @@ class Pairing {
     const MAX_POLLS = 100; // ~5 min, matches server-side pairing TTL
 
     var code = null;
+    var status = "";
+    var paired = false;
+    var listener = null;   // optional Lang.Method, called on every status change
     hidden var _id = null;
     hidden var _secret = null;
     hidden var _timer = null;
@@ -19,10 +22,10 @@ class Pairing {
 
     function start() {
         if (Api.baseUrl().length() == 0) {
-            Log.add("Set server URL in app settings");
+            _note("Set server URL in app settings");
             return;
         }
-        Log.add("Pairing...");
+        _note("Pairing...");
         Api.postJson(
             "/v0/pairing/start",
             { "device_label" => "garmin", "device_model" => System.getDeviceSettings().partNumber },
@@ -32,14 +35,13 @@ class Pairing {
 
     function onStart(responseCode as Lang.Number, data as Communications.ContentType or Null) as Void {
         if (responseCode != 200 || !(data instanceof Lang.Dictionary)) {
-            Log.add("pair start failed " + responseCode);
+            _note("pair start failed " + responseCode);
             return;
         }
         _id = data["pairing_id"];
         _secret = data["claim_secret"];
         code = data["code"];
-        Log.add("CODE: " + code);
-        Log.add("Confirm on server");
+        _note("CODE: " + code);
         _polls = 0;
         _timer = new Timer.Timer();
         _timer.start(method(:poll), POLL_MS, true);
@@ -50,7 +52,7 @@ class Pairing {
         _polls += 1;
         if (_polls > MAX_POLLS) {
             stop();
-            Log.add("Pairing timed out");
+            _note("Pairing timed out");
             return;
         }
         _inFlight = true;
@@ -65,12 +67,20 @@ class Pairing {
                 Storage.setValue("device_id", data["device_id"]);
                 stop();
                 code = null;
-                Log.add("Paired OK");
+                paired = true;
+                _note("Paired");
             }
             return; // pending: keep polling
         }
         stop();
-        Log.add("pair claim failed " + responseCode);
+        _note("pair claim failed " + responseCode);
+    }
+
+    // Log for the probes, plus a status field and callback for product UIs.
+    hidden function _note(msg) {
+        status = msg;
+        Log.add(msg);
+        if (listener != null) { listener.invoke(); }
     }
 
     function stop() {
