@@ -12,6 +12,9 @@ final class Recorder: NSObject, AVAudioRecorderDelegate {
 
     var isRecording: Bool { recorder?.isRecording ?? false }
 
+    /// Called on the main queue when the 30 s cap stops the recorder by itself.
+    var onAutoStop: (() -> Void)?
+
     func requestPermission(_ done: @escaping (Bool) -> Void) {
         AVAudioApplication.requestRecordPermission { granted in
             DispatchQueue.main.async { done(granted) }
@@ -40,13 +43,21 @@ final class Recorder: NSObject, AVAudioRecorderDelegate {
     /// Stops and returns the recorded bytes plus the client-measured duration.
     func stop() throws -> (Data, TimeInterval) {
         guard let rec = recorder else { throw RecorderError.notRecording }
-        let duration = rec.currentTime
+        // currentTime resets to 0 once record(forDuration:) has hit its cap, so
+        // measure wall-clock time since start, capped at the limit.
+        let duration = min(Date().timeIntervalSince(startedAt ?? Date()), Self.maxSeconds)
+        recorder = nil   // before stop(), so the delegate sees this as a manual stop
         rec.stop()
-        recorder = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         let data = try Data(contentsOf: fileURL)
         try? FileManager.default.removeItem(at: fileURL)  // never keep raw audio on the phone
         return (data, duration)
+    }
+
+    func audioRecorderDidFinishRecording(_ rec: AVAudioRecorder, successfully flag: Bool) {
+        // Fires for our own stop() too (recorder is already nil then); only act on the cap.
+        guard rec === recorder else { return }
+        DispatchQueue.main.async { [weak self] in self?.onAutoStop?() }
     }
 
     enum RecorderError: LocalizedError {

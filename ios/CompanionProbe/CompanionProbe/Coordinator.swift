@@ -32,6 +32,9 @@ final class Coordinator: ObservableObject {
         link.onStatus = { [weak self] s in Task { @MainActor in self?.watchStatus = s } }
         link.onMessage = { [weak self] m in Task { @MainActor in self?.handleWatch(m) } }
         link.restore()
+        recorder.onAutoStop = { [weak self] in
+            Task { @MainActor in self?.append("30 s limit reached"); self?.stop() }
+        }
         recorder.requestPermission { [weak self] ok in
             if !ok { self?.append("Microphone permission denied") }
         }
