@@ -30,7 +30,8 @@ final class Coordinator: ObservableObject {
     /// Armed mode (ADR 0003): the mic session runs in the background so the watch works
     /// with the phone locked. `keepArmed` is the user's choice and survives relaunches;
     /// `isArmed` is whether it is actually running right now.
-    @Published var keepArmed = UserDefaults.standard.bool(forKey: "keepArmed") {
+    /// On by default: the app arms itself whenever it is opened, unless the user switched it off.
+    @Published var keepArmed = UserDefaults.standard.object(forKey: "keepArmed") as? Bool ?? true {
         didSet { UserDefaults.standard.set(keepArmed, forKey: "keepArmed") }
     }
     @Published var isArmed = false

@@ -43,8 +43,9 @@ Decided 2026-12-11: watches with a mic use it, and watches without one use the i
   - [x] background audio session (`audio` background mode, mixes with other audio);
   - [ ] Live Activity showing it is armed (needs a widget extension target);
   - [x] upload only the START→stop slice, with 0.5 s of pre-roll held in memory only;
-  - [x] an "armed / not armed" state in the iPhone app (switch, remembered across launches);
+  - [x] an "armed / not armed" state in the iPhone app (switch, remembered across launches; **on by default**: the app arms itself every time it opens, user choice 2026-12-11);
   - [x] re-arm after interruptions: automatic when the interruption ends if iOS allows it, else when the app is next opened (on-screen note; no push notification yet);
+  - [ ] later, maybe: "tap to arm" notification when the watch presses START while not armed (the user chose to wait; unverified whether iOS wakes a suspended app for the watch message);
   - [x] watch error "Phone mic not armed. Open the iPhone app." (sent by the phone when it is awake but not armed) and "Phone mic was interrupted. Try again." (a call during a recording).
 - [ ] **Hardware tests for armed mode (FR265 + iPhone):**
   - phone locked for 30 min;

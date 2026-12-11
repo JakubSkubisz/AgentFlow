@@ -37,7 +37,7 @@ struct ContentView: View {
                 } footer: {
                     Text(c.keepArmed
                          ? "The watch works with your phone locked. Only the moments between START and stop on the watch (plus half a second before) are recorded; nothing else is kept. A phone call pauses it until you open this app."
-                         : "Off: keep this app open on screen while you use the watch.")
+                         : "Off: keep this app open on screen while you use the watch. Turn on to arm the mic every time this app opens.")
                 }
                 Section("Push-to-talk") {
                     Button(c.isRecording ? "Stop" : "Record (phone test)") { c.toggleRecording() }
