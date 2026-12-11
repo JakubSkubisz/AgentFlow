@@ -6,11 +6,20 @@ import SwiftUI
 /// Phone -> watch:  {"type": "state" | "transcript" | "error", "text": String}
 @MainActor
 final class Coordinator: ObservableObject {
-    /// Saved URL, else the one baked in at build time (AGENTFLOW_SERVER_URL build setting; not a secret).
+    /// The URL baked in at build time (AGENTFLOW_SERVER_URL build setting; not a secret) wins whenever
+    /// it differs from the one baked into the previous build, so a rebuild for a new tunnel needs no
+    /// typing. Otherwise a URL the user typed in the app is kept.
     @Published var serverURL: String = {
-        if let saved = UserDefaults.standard.string(forKey: "serverURL"), !saved.isEmpty { return saved }
-        let baked = Bundle.main.object(forInfoDictionaryKey: "AgentFlowDefaultServerURL") as? String ?? ""
-        return baked.hasPrefix("https://") ? baked : ""
+        let d = UserDefaults.standard
+        let raw = Bundle.main.object(forInfoDictionaryKey: "AgentFlowDefaultServerURL") as? String ?? ""
+        let baked = raw.hasPrefix("https://") ? raw : ""
+        if !baked.isEmpty && baked != d.string(forKey: "bakedServerURL") {
+            d.set(baked, forKey: "bakedServerURL")
+            d.set(baked, forKey: "serverURL")
+            return baked
+        }
+        if let saved = d.string(forKey: "serverURL"), !saved.isEmpty { return saved }
+        return baked
     }() {
         didSet { UserDefaults.standard.set(serverURL, forKey: "serverURL"); backend.baseURL = URL(string: serverURL) }
     }
