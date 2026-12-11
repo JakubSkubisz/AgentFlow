@@ -4,13 +4,18 @@
 using Toybox.Application.Properties;
 using Toybox.Application.Storage;
 using Toybox.Communications;
+using Toybox.Lang;
 using Toybox.Math;
 using Toybox.System;
 
 module Api {
     function baseUrl() {
         var url = Properties.getValue("serverUrl");
-        if (url == null) { return ""; }
+        // Sideloaded builds may not get settings from Garmin Connect; fall back
+        // to the URL baked in at build time (scripts/build-watch.sh).
+        if (url == null || !(url instanceof Lang.String) || url.length() == 0) {
+            url = BuildConfig.DEFAULT_SERVER_URL;
+        }
         // Strip trailing slash
         if (url.length() > 0 && url.substring(url.length() - 1, url.length()).equals("/")) {
             url = url.substring(0, url.length() - 1);

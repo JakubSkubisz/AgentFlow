@@ -36,9 +36,16 @@ open(p, "w").write(s)
 EOF
 fi
 
+mkdir -p "$tmp/config"
+cat > "$tmp/config/BuildConfig.mc" <<EOF
+module BuildConfig {
+    const DEFAULT_SERVER_URL = "$url";
+}
+EOF
+
 cat > "$tmp/monkey.jungle" <<EOF
 project.manifest = $root/garmin/$probe/manifest.xml
-base.sourcePath = $root/garmin/$probe/source;$root/garmin/common/source
+base.sourcePath = $root/garmin/$probe/source;$root/garmin/common/source;$tmp/config
 base.resourcePath = $root/garmin/$probe/resources;$tmp/common-resources
 EOF
 
