@@ -5,7 +5,7 @@ Each phase starts only after the previous phase's acceptance criteria are met or
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Hardware & audio transport validation (Track A native capture, Track B FR265 + iPhone) | Track B ✅ verified on hardware; Track A blocked on supported watch |
-| 1 | Native Garmin app foundation: 9 screens, dark UI, touch + buttons, unsupported-hardware handling | ✅ criteria met 2026-12-11 (exception ADR 0002; open: 30 s result timeout untested on hardware) |
+| 1 | Native Garmin app foundation: 9 screens, dark UI, touch + buttons, unsupported-hardware handling | ✅ criteria met 2026-12-11 (exception ADR 0002) |
 | 2 | Transcription & intelligent dictation (cleanup with original preserved) | — |
 | 3 | Claude integration: provider-independent adapter, task states queued→completed/failed/cancelled | — |
 | 4 | Claude Code desktop bridge (Agent SDK, project allowlist, approvals relay) | — |
@@ -31,7 +31,7 @@ Each phase starts only after the previous phase's acceptance criteria are met or
 - [x] Every action reachable by buttons **and** by touch on touch devices. *(P1-3)*
 - [x] Voice loop driven through the screens on hardware (FR265 + iPhone): Home → Recording → Processing → Review, 10 runs without a crash. *(10/10, P1-1 + P1-2)*
 - [x] Recording screen appears only after the phone confirms it is recording (fixes first-word clipping); haptic cue where supported. *(first word kept, P1-2)*
-- [ ] Clear errors for: phone disconnected, phone app not open, server unreachable, timeout. No unbounded waits. *(phone app not open, Bluetooth off, server unreachable ✅ on hardware, P1-2/P1-3; 30 s result timeout is code-only)*
+- [x] Clear errors for: phone disconnected, phone app not open, server unreachable, timeout. No unbounded waits. *(all on hardware: P1-2, P1-3, P1-4)*
 - [x] Unsupported hardware handled: devices without phone link or touch get a usable layout or a clear message. *(No phone link → "Phone not connected" screen, hardware P1-3. Every action works by buttons alone, hardware P1-3. Screen sizes 360 (fr265s) and 454 (fr970) checked in the simulator only: docs/images/phase1-screens-fr265s-simulator.png, …-fr970-simulator.png; long error text now shrinks to fit instead of cutting off. Watches not in the manifest cannot install the app.)*
 - [x] Screens 5–8 visibly marked "Preview" until real agents exist (Phase 3–4). *(seen on hardware P1-1 and on all three simulator sheets)*
 
