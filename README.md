@@ -21,7 +21,7 @@ Voice-first control of AI agents from a Garmin watch — no extra hardware.
 ## Quick start (backend)
 ```bash
 brew install python@3.12 uv ffmpeg cloudflared
-cp .env.example backend/.env   # add OPENAI_API_KEY
+cp backend/.env.example backend/.env   # add OPENAI_API_KEY
 cd backend && uv run --group dev pytest -q
 ../scripts/run-backend.sh      # terminal 1
 ../scripts/tunnel.sh           # terminal 2 — copy the https URL into the watch app settings

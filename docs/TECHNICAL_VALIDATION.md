@@ -25,7 +25,8 @@ Every row states how it was verified. Only **hardware** rows count toward Phase 
 ## Results
 | ID | Test | Device / FW | Method | Result | Date |
 |---|---|---|---|---|---|
-| M1 | Backend pytest suite (22 tests) | — | mock | pass (OGG test skipped: no ffmpeg) | 2026-12-10 |
+| M1 | Backend pytest suite (22 tests) | — | mock | pass (OGG test skipped: no ffmpeg; Python 3.9 venv) | 2026-12-10 |
+| M2 | Backend pytest suite (23 tests) on Python 3.12.16 + ffmpeg | — | mock (local ffmpeg, mock STT) | pass, incl. OGG/Opus round-trip | 2026-12-10 |
 | T1 | FR265 raw ByteArray bench | | hardware | pending | |
 | T2 | FR265 base64 bench | | hardware | pending | |
 | A1–A7 | Capture track | | hardware | blocked: no supported watch | |

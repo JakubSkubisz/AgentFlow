@@ -13,7 +13,8 @@ Each phase starts only after the previous phase's acceptance criteria are met or
 | 6 | Physical device testing, performance, beta release / Connect IQ Store | — |
 
 ## Phase 0 remaining work
-- [ ] User: install toolchain (Python 3.12, uv, ffmpeg, cloudflared, VS Code, Connect IQ SDK, JDK if needed)
+- [x] User: install Python 3.12, uv, ffmpeg, cloudflared (backend suite green on 3.12)
+- [ ] User: install Connect IQ SDK + Monkey C extension, generate developer key, create backend/.env
 - [ ] Compile both probes; fix any compiler findings; fill GARMIN_COMPATIBILITY device table
 - [ ] FR265 transport benchmark (T1–T3)
 - [ ] Research Connect IQ iOS companion SDK; build ios/CompanionProbe (Track B)
