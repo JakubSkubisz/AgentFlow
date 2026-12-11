@@ -1,0 +1,23 @@
+# Security
+
+## Implemented (Phase 0)
+| Control | Where |
+|---|---|
+| HTTPS only — backend on 127.0.0.1, TLS at Cloudflare Tunnel, `X-Forwarded-Proto: https` required | `security.require_https`, `scripts/run-backend.sh` |
+| Device pairing: 6-digit code + per-request claim secret; confirmed server-side only (CLI), 5 min TTL, token delivered once | `api/pairing.py` |
+| Scoped bearer tokens (`audio:upload`, `diagnostics`), SHA-256 hashed at rest, 30-day expiry, revocation per device | `security.py`, `cli revoke` |
+| Per-device and per-IP (pairing) rate limits | `RateLimiter` |
+| Idempotent recording creation (`Idempotency-Key`) | `api/recordings.py` |
+| Chunk replay protection: identical replay accepted, conflicting replay rejected (sha256) | `_store_chunk` |
+| Upload limits: 64 KB/chunk, 512 chunks, 2 MB total, 60 s duration | `config.Limits` |
+| Cross-device isolation (404 on others' recordings) | `_own` |
+| Raw audio deleted after transcription (default) / on validation failure; `purge-stale` for abandoned uploads | `complete`, `cli purge-stale` |
+| Audit log of pairing, revocation, uploads, failures, diagnostics | `AuditLog` |
+| API keys server-side only (`backend/.env`, gitignored); none in watch binaries | `.gitignore`, `Api.mc` |
+| Garmin developer key outside repo (`~/.garmin/`) | `.gitignore` |
+
+## Known gaps (scheduled)
+- Rate limiter is in-memory, single process (fine for Phase 0).
+- No user accounts yet — one operator owns the server. Per-user auth: Phase 5.
+- Token refresh/rotation, approval expiry, desktop confirmation of risky actions: Phase 5.
+- Quick tunnels expose a random public URL; pairing + tokens are the only gate. Prefer a named tunnel.

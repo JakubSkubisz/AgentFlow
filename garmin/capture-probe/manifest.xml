@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!-- Product IDs must be checked against the installed SDK device folder
+     (~/Library/Application Support/Garmin/ConnectIQ/Devices); add the purchased
+     watch (e.g. Forerunner 570 42/47 mm) once its exact ID is confirmed. -->
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="2c447214bad04e97ac6bc1ef7ca824ff" type="watch-app" name="@Strings.AppName" entry="CaptureProbeApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="6.0.3">
+        <iq:products>
+            <iq:product id="fr970"/>
+        </iq:products>
+        <iq:permissions>
+            <iq:uses-permission id="AudioInput"/>
+            <iq:uses-permission id="Communications"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

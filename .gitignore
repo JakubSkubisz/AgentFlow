@@ -1,0 +1,33 @@
+# Secrets — never commit
+.env
+*.env
+!.env.example
+*.der
+*.pem
+*.key
+developer_key*
+
+# Garmin build outputs
+*.prg
+*.iq
+*.prg.debug.xml
+garmin/*/bin/
+garmin/*/gen/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Runtime data (SQLite, kept validation audio)
+backend/data/
+*.sqlite3
+*.db
+
+# iOS
+ios/**/xcuserdata/
+ios/**/DerivedData/
+
+.DS_Store

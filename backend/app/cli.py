@@ -1,0 +1,85 @@
+"""Server-side admin commands. Run from backend/:  python -m app.cli <command>
+
+  pair-confirm <code>     confirm a watch's 6-digit pairing code
+  devices                 list devices
+  revoke <device_id>      revoke a device and all its tokens
+  purge-stale [minutes]   delete raw chunks of unfinished recordings (default 60)
+  recordings [n]          show the latest recordings (validation evidence)
+  reports [n]             show the latest watch diagnostic reports
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import sys
+
+from sqlalchemy import delete, select
+
+from .api.pairing import confirm_code
+from .config import Settings
+from .db import make_engine, make_sessionmaker
+from .models import AuditLog, Chunk, Device, Recording, utcnow
+from .security import audit, revoke_device
+
+
+def main(argv: list) -> int:
+    if not argv:
+        print(__doc__)
+        return 2
+    settings = Settings.from_env()
+    if settings.database_url.startswith("sqlite:///./"):
+        settings.data_dir.mkdir(parents=True, exist_ok=True)
+    db = make_sessionmaker(make_engine(settings.database_url))()
+    cmd, args = argv[0], argv[1:]
+
+    if cmd == "pair-confirm" and len(args) == 1:
+        try:
+            pr = confirm_code(db, args[0])
+        except LookupError as exc:
+            print(f"error: {exc}")
+            return 1
+        print(f"confirmed pairing for '{pr.device_label}' ({pr.device_model}); the watch will finish on its next poll")
+        return 0
+    if cmd == "devices":
+        for d in db.scalars(select(Device).order_by(Device.created_at)):
+            print(f"{d.id}  {d.label:<20} {d.model:<16} {'REVOKED' if d.revoked_at else 'active'}")
+        return 0
+    if cmd == "revoke" and len(args) == 1:
+        ok = revoke_device(db, args[0])
+        db.commit()
+        print("revoked" if ok else "no such device")
+        return 0 if ok else 1
+    if cmd == "purge-stale":
+        minutes = int(args[0]) if args else 60
+        cutoff = utcnow() - dt.timedelta(minutes=minutes)
+        stale = list(db.scalars(select(Recording.id).where(Recording.status != "completed", Recording.created_at < cutoff)))
+        if stale:
+            db.execute(delete(Chunk).where(Chunk.recording_id.in_(stale)))
+        audit(db, "chunks.purged", detail={"recordings": len(stale)})
+        db.commit()
+        print(f"purged raw chunks of {len(stale)} recording(s)")
+        return 0
+    if cmd == "reports":
+        n = int(args[0]) if args else 10
+        rows = db.scalars(
+            select(AuditLog).where(AuditLog.action == "diagnostics.report").order_by(AuditLog.ts.desc()).limit(n)
+        )
+        for row in rows:
+            print(json.dumps({"ts": row.ts.isoformat(), "device_id": row.device_id, "report": row.detail}))
+        return 0
+    if cmd == "recordings":
+        n = int(args[0]) if args else 10
+        for r in db.scalars(select(Recording).order_by(Recording.created_at.desc()).limit(n)):
+            print(json.dumps({
+                "id": r.id, "source": r.source, "format": f"{r.container}/{r.codec}/{r.sample_rate}/{r.channels}",
+                "status": r.status, "bytes": r.received_bytes, "duration_s": r.duration_s,
+                "transcript": r.transcript_raw, "error": r.error, "validation": r.validation,
+                "client_meta": r.client_meta, "created_at": r.created_at.isoformat(),
+            }))
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

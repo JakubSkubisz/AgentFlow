@@ -1,0 +1,82 @@
+"""Speech-to-text providers behind one interface.
+
+`MockTranscriber` is for automated tests only. Its output is labelled so it
+can never be mistaken for a real transcription in validation records.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional, Protocol
+
+import httpx
+
+MIME = {"ogg": "audio/ogg", "wav": "audio/wav", "m4a": "audio/mp4"}
+
+
+@dataclass
+class TranscriptionResult:
+    text: str
+    provider: str
+    model: str
+    language: Optional[str] = None
+    is_mock: bool = False
+
+
+class TranscriptionError(RuntimeError):
+    pass
+
+
+class Transcriber(Protocol):
+    def transcribe(self, path: Path, container: str) -> TranscriptionResult: ...
+
+
+class MockTranscriber:
+    def __init__(self, text: str = "[MOCK] transcription placeholder") -> None:
+        self.text = text
+        self.calls = 0
+
+    def transcribe(self, path: Path, container: str) -> TranscriptionResult:
+        self.calls += 1
+        return TranscriptionResult(text=self.text, provider="mock", model="mock", is_mock=True)
+
+
+class WhisperTranscriber:
+    """OpenAI audio transcription endpoint. The API key never leaves the server."""
+
+    URL = "https://api.openai.com/v1/audio/transcriptions"
+
+    def __init__(self, api_key: str, model: str = "whisper-1", timeout_s: float = 60.0) -> None:
+        if not api_key:
+            raise TranscriptionError("OPENAI_API_KEY is not set")
+        self.api_key = api_key
+        self.model = model
+        self.timeout_s = timeout_s
+
+    def transcribe(self, path: Path, container: str) -> TranscriptionResult:
+        with path.open("rb") as fh:
+            files = {"file": (f"audio.{container}", fh, MIME.get(container, "application/octet-stream"))}
+            try:
+                resp = httpx.post(
+                    self.URL,
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    data={"model": self.model, "response_format": "json"},
+                    files=files,
+                    timeout=self.timeout_s,
+                )
+            except httpx.HTTPError as exc:
+                raise TranscriptionError(f"transport error: {exc.__class__.__name__}") from exc
+        if resp.status_code != 200:
+            raise TranscriptionError(f"provider returned {resp.status_code}: {resp.text[:200]}")
+        body = resp.json()
+        return TranscriptionResult(
+            text=body.get("text", ""), provider="openai", model=self.model, language=body.get("language")
+        )
+
+
+def make_transcriber(kind: str, api_key: str, model: str) -> Transcriber:
+    if kind == "mock":
+        return MockTranscriber()
+    if kind == "whisper":
+        return WhisperTranscriber(api_key=api_key, model=model)
+    raise ValueError(f"unknown transcriber: {kind}")

@@ -1,0 +1,39 @@
+"""FastAPI application factory. Dependencies are injected so tests can swap the
+database and transcriber."""
+from __future__ import annotations
+
+from typing import Optional
+
+from fastapi import FastAPI
+
+from .api import diagnostics, pairing, recordings
+from .config import Settings
+from .db import make_engine, make_sessionmaker
+from .security import RateLimiter
+from .transcription import Transcriber, make_transcriber
+
+
+def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transcriber] = None) -> FastAPI:
+    settings = settings or Settings.from_env()
+    if settings.database_url.startswith("sqlite:///./"):
+        settings.data_dir.mkdir(parents=True, exist_ok=True)
+
+    app = FastAPI(title="AgentFlow", version="0.0.1", docs_url=None, redoc_url=None)
+    engine = make_engine(settings.database_url)
+    app.state.settings = settings
+    app.state.engine = engine
+    app.state.sessionmaker = make_sessionmaker(engine)
+    app.state.transcriber = transcriber or make_transcriber(
+        settings.transcriber, settings.openai_api_key, settings.whisper_model
+    )
+    app.state.device_limiter = RateLimiter(settings.limits.requests_per_minute_per_device)
+    app.state.pairing_limiter = RateLimiter(settings.limits.pairing_requests_per_minute_per_ip)
+
+    @app.get("/healthz")
+    def healthz() -> dict:
+        return {"ok": True}
+
+    app.include_router(pairing.router)
+    app.include_router(recordings.router)
+    app.include_router(diagnostics.router)
+    return app

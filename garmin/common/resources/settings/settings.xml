@@ -1,0 +1,14 @@
+<resources>
+    <properties>
+        <!-- Public HTTPS URL of the backend (e.g. the Cloudflare tunnel URL). -->
+        <property id="serverUrl" type="string"></property>
+    </properties>
+    <strings>
+        <string id="ServerUrlTitle">Server URL (https)</string>
+    </strings>
+    <settings>
+        <setting propertyKey="@Properties.serverUrl" title="@Strings.ServerUrlTitle">
+            <settingConfig type="alphaNumeric" />
+        </setting>
+    </settings>
+</resources>

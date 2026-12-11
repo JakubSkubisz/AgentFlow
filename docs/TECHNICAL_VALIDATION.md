@@ -1,0 +1,35 @@
+# Technical validation log
+
+Every row states how it was verified. Only **hardware** rows count toward Phase 0 acceptance.
+
+## Environment
+| Item | Value |
+|---|---|
+| Dev machine | macOS 27.2.1, Apple M6 |
+| Connect IQ SDK | not installed yet (target 9.3.1) |
+| Watches | Forerunner 265 (owned) · supported capture watch: not yet acquired |
+| Phone | iPhone (iOS version: TBD) · Garmin Connect version: TBD |
+
+## Research findings (documentation, 2026-12-10)
+| # | Question | Finding | Source |
+|---|---|---|---|
+| R1 | Audio capture API | `Toybox.Audio.Capture`, API 6.0.3, permission `AudioInput`, foreground only | API docs |
+| R2 | Formats | WAV/OGG × LPCM(16-bit)/Opus × 8–44.1 kHz × mono/stereo; validity per device via `isFormatSupported` | API docs |
+| R3 | Callback | `onData(ByteArray)` up to window size; `onError`; `onComplete` | API docs |
+| R4 | Binary upload | `makeWebRequest :body` accepts ByteArray; no binary request content-type constant | API docs |
+| R5 | Transport path | Wi-Fi or phone over BLE (Garmin Connect); LTE on some devices | API docs |
+| R6 | Background | temporal events ≥5 min, exit data ~8 KB; capture backgrounded → error | API docs |
+| R7 | FR265 | not on Audio device list → no native capture | API docs |
+| R8 | Claude Code control | Agent SDK owns its sessions (`can_use_tool`, hooks, resume); existing interactive sessions only via official Remote Control | code.claude.com docs |
+
+## Results
+| ID | Test | Device / FW | Method | Result | Date |
+|---|---|---|---|---|---|
+| M1 | Backend pytest suite (22 tests) | — | mock | pass (OGG test skipped: no ffmpeg) | 2026-12-10 |
+| T1 | FR265 raw ByteArray bench | | hardware | pending | |
+| T2 | FR265 base64 bench | | hardware | pending | |
+| A1–A7 | Capture track | | hardware | blocked: no supported watch | |
+| B1 | FR265 + iPhone mic | | hardware | blocked: companion app not built | |
+
+## Phase 0 acceptance status
+Not met. See plan §7 for criteria (mirrored in docs/TESTING.md).

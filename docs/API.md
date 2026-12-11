@@ -1,0 +1,24 @@
+# API (v0 — Phase 0)
+
+Machine-readable contract: [`protocol/openapi.v0.json`](../protocol/openapi.v0.json).
+Regenerate after changing routes:
+```bash
+cd backend && uv run python -c "import json,tempfile;from pathlib import Path;from app.config import Settings;from app.main import create_app;from app.transcription import MockTranscriber;a=create_app(Settings(database_url='sqlite://',data_dir=Path(tempfile.mkdtemp())),MockTranscriber());Path('../protocol/openapi.v0.json').write_text(json.dumps(a.openapi(),indent=2))"
+```
+All endpoints except `/healthz` require `X-Forwarded-Proto: https` (set by the tunnel).
+Authenticated endpoints need `Authorization: Bearer <token>`.
+
+| Method & path | Auth | Body | Notes |
+|---|---|---|---|
+| `POST /v0/pairing/start` | — | `{device_label, device_model}` | → `{pairing_id, code, claim_secret, expires_in_s}` |
+| `POST /v0/pairing/claim` | — | `{pairing_id, claim_secret}` | → `{status:"pending"}` or `{status:"paired", token, device_id}` (once) |
+| `POST /v0/recordings` | audio:upload | `{source, container, codec, sample_rate, channels}` + `Idempotency-Key` header | → recording + limits |
+| `PUT /v0/recordings/{id}/chunks/{seq}` | audio:upload | raw bytes | 409 on conflicting replay, 413 over limit |
+| `POST /v0/recordings/{id}/chunks/{seq}/b64` | audio:upload | `{data: base64}` | fallback |
+| `POST /v0/recordings/{id}/complete` | audio:upload | `{chunk_count, total_bytes?, client_duration_s?, client_meta?}` | → `{status, transcript, duration_s, …}`; 409 missing chunks, 422 invalid audio, 502 STT failure (retryable) |
+| `GET /v0/recordings/{id}` | audio:upload | — | status poll |
+| `POST /v0/diagnostics/echo` | diagnostics | raw bytes (≤256 KB) | → `{received_bytes, sha256, …}` |
+| `POST /v0/diagnostics/echo-b64` | diagnostics | `{data}` | |
+| `POST /v0/diagnostics/report` | diagnostics | JSON object ≤32 KB | stored in audit log |
+
+Supported formats: `ogg/opus`, `wav/lpcm` (watch), `m4a/aac` (phone).

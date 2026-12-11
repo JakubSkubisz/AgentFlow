@@ -1,0 +1,267 @@
+"""Bounded, chunked audio upload -> reassembly -> validation -> transcription.
+
+Protocol (see docs/API.md):
+  POST /v0/recordings                         (Idempotency-Key header)
+  PUT  /v0/recordings/{id}/chunks/{seq}       raw bytes (application/octet-stream)
+  POST /v0/recordings/{id}/chunks/{seq}/b64   {"data": base64}  — fallback if raw bodies fail
+  POST /v0/recordings/{id}/complete
+  GET  /v0/recordings/{id}
+"""
+from __future__ import annotations
+
+import base64
+import binascii
+import shutil
+import tempfile
+from pathlib import Path
+from typing import Literal, Optional
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from .. import audio
+from ..deps import get_auth, get_db
+from ..models import Chunk, Recording, utcnow
+from ..security import SCOPE_AUDIO_UPLOAD, AuthContext, audit, sha256_hex
+from ..transcription import TranscriptionError
+
+router = APIRouter(prefix="/v0/recordings", tags=["recordings"])
+
+SAMPLE_RATES = {8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000}
+
+
+class CreateIn(BaseModel):
+    source: Literal["watch", "phone"]
+    container: Literal["ogg", "wav", "m4a"]
+    codec: Literal["opus", "lpcm", "aac"]
+    sample_rate: int
+    channels: int = Field(ge=1, le=2)
+    client_meta: Optional[dict] = None
+
+
+class CompleteIn(BaseModel):
+    chunk_count: int = Field(ge=1)
+    total_bytes: Optional[int] = Field(default=None, ge=1)
+    client_duration_s: Optional[float] = Field(default=None, ge=0)
+    client_meta: Optional[dict] = None
+
+
+class B64In(BaseModel):
+    data: str
+
+
+def _view(rec: Recording) -> dict:
+    return {
+        "id": rec.id,
+        "status": rec.status,
+        "received_bytes": rec.received_bytes,
+        "duration_s": rec.duration_s,
+        "transcript": rec.transcript_raw,
+        "error": rec.error,
+    }
+
+
+def _own(db: Session, ctx: AuthContext, recording_id: str) -> Recording:
+    rec = db.get(Recording, recording_id)
+    if rec is None or rec.device_id != ctx.device.id:
+        raise HTTPException(status_code=404, detail="not_found")
+    return rec
+
+
+@router.post("")
+def create(
+    body: CreateIn,
+    request: Request,
+    idempotency_key: str = Header(min_length=8, max_length=64),
+    ctx: AuthContext = Depends(get_auth),
+    db: Session = Depends(get_db),
+) -> dict:
+    ctx.require_scope(SCOPE_AUDIO_UPLOAD)
+    if (body.container, body.codec) not in audio.SUPPORTED_SOURCES:
+        raise HTTPException(status_code=422, detail="unsupported_format")
+    if body.sample_rate not in SAMPLE_RATES:
+        raise HTTPException(status_code=422, detail="unsupported_sample_rate")
+
+    existing = db.scalar(
+        select(Recording).where(
+            Recording.device_id == ctx.device.id, Recording.idempotency_key == idempotency_key
+        )
+    )
+    limits = request.app.state.settings.limits
+    if existing is None:
+        existing = Recording(
+            device_id=ctx.device.id,
+            idempotency_key=idempotency_key,
+            source=body.source,
+            container=body.container,
+            codec=body.codec,
+            sample_rate=body.sample_rate,
+            channels=body.channels,
+            client_meta=body.client_meta,
+        )
+        db.add(existing)
+        db.flush()
+        audit(db, "recording.created", device_id=ctx.device.id, detail={"recording_id": existing.id})
+        db.commit()
+    return {
+        **_view(existing),
+        "max_chunk_bytes": limits.max_chunk_bytes,
+        "max_chunks": limits.max_chunks,
+        "max_total_bytes": limits.max_total_bytes,
+    }
+
+
+def _store_chunk(request: Request, db: Session, ctx: AuthContext, recording_id: str, seq: int, data: bytes) -> dict:
+    ctx.require_scope(SCOPE_AUDIO_UPLOAD)
+    limits = request.app.state.settings.limits
+    rec = _own(db, ctx, recording_id)
+    if rec.status != "uploading":
+        raise HTTPException(status_code=409, detail="recording_closed")
+    if not 0 <= seq < limits.max_chunks:
+        raise HTTPException(status_code=422, detail="seq_out_of_range")
+    if not data:
+        raise HTTPException(status_code=422, detail="empty_chunk")
+    if len(data) > limits.max_chunk_bytes:
+        raise HTTPException(status_code=413, detail="chunk_too_large")
+
+    digest = sha256_hex(data)
+    prior = db.scalar(select(Chunk).where(Chunk.recording_id == rec.id, Chunk.seq == seq))
+    if prior is not None:
+        # Retried request: accept an identical replay, reject a conflicting one.
+        if prior.sha256 == digest:
+            return {"seq": seq, "bytes": len(data), "duplicate": True, "received_bytes": rec.received_bytes}
+        raise HTTPException(status_code=409, detail="chunk_conflict")
+    if rec.received_bytes + len(data) > limits.max_total_bytes:
+        raise HTTPException(status_code=413, detail="recording_too_large")
+
+    db.add(Chunk(recording_id=rec.id, seq=seq, sha256=digest, data=data))
+    rec.received_bytes += len(data)
+    db.commit()
+    return {"seq": seq, "bytes": len(data), "duplicate": False, "received_bytes": rec.received_bytes}
+
+
+@router.put("/{recording_id}/chunks/{seq}")
+async def put_chunk(
+    recording_id: str,
+    seq: int,
+    request: Request,
+    ctx: AuthContext = Depends(get_auth),
+    db: Session = Depends(get_db),
+) -> dict:
+    limits = request.app.state.settings.limits
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > limits.max_chunk_bytes:
+        raise HTTPException(status_code=413, detail="chunk_too_large")
+    data = await request.body()
+    return _store_chunk(request, db, ctx, recording_id, seq, data)
+
+
+@router.post("/{recording_id}/chunks/{seq}/b64")
+def post_chunk_b64(
+    recording_id: str,
+    seq: int,
+    body: B64In,
+    request: Request,
+    ctx: AuthContext = Depends(get_auth),
+    db: Session = Depends(get_db),
+) -> dict:
+    limits = request.app.state.settings.limits
+    if len(body.data) > (limits.max_chunk_bytes * 4) // 3 + 4:
+        raise HTTPException(status_code=413, detail="chunk_too_large")
+    try:
+        data = base64.b64decode(body.data, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=422, detail="invalid_base64")
+    return _store_chunk(request, db, ctx, recording_id, seq, data)
+
+
+@router.post("/{recording_id}/complete")
+def complete(
+    recording_id: str,
+    body: CompleteIn,
+    request: Request,
+    ctx: AuthContext = Depends(get_auth),
+    db: Session = Depends(get_db),
+) -> dict:
+    ctx.require_scope(SCOPE_AUDIO_UPLOAD)
+    settings = request.app.state.settings
+    rec = _own(db, ctx, recording_id)
+    if rec.status == "completed":
+        return _view(rec)  # idempotent
+
+    seqs = set(db.scalars(select(Chunk.seq).where(Chunk.recording_id == rec.id)))
+    missing = [s for s in range(body.chunk_count) if s not in seqs]
+    extra = sorted(s for s in seqs if s >= body.chunk_count)
+    if missing or extra:
+        raise HTTPException(status_code=409, detail={"code": "chunk_mismatch", "missing": missing[:50], "extra": extra[:50]})
+    total = db.scalar(select(func.sum(func.length(Chunk.data))).where(Chunk.recording_id == rec.id)) or 0
+    if body.total_bytes is not None and body.total_bytes != total:
+        raise HTTPException(status_code=409, detail={"code": "byte_count_mismatch", "server": total})
+
+    chunks = db.scalars(select(Chunk.data).where(Chunk.recording_id == rec.id).order_by(Chunk.seq))
+    data = audio.assemble(chunks)
+    if rec.client_meta is None:
+        rec.client_meta = {}
+    if body.client_meta or body.client_duration_s is not None:
+        rec.client_meta = {**rec.client_meta, **(body.client_meta or {}), "client_duration_s": body.client_duration_s}
+
+    workdir = Path(tempfile.mkdtemp(prefix="agentflow-"))
+    try:
+        if rec.container == "wav":
+            data = audio.normalize_wav(data, rec.sample_rate, rec.channels)
+        path = workdir / f"{rec.id}.{rec.container}"
+        path.write_bytes(data)
+
+        result = audio.validate(path, rec.container, rec.sample_rate, rec.channels)
+        rec.validation = result.as_dict()
+        rec.duration_s = result.duration_s
+        if not result.ok:
+            return _fail(db, rec, ctx, f"invalid_audio: {'; '.join(result.problems)}", 422)
+        if result.duration_s is not None and result.duration_s > settings.limits.max_duration_s:
+            return _fail(db, rec, ctx, "too_long", 422)
+
+        try:
+            tr = request.app.state.transcriber.transcribe(path, rec.container)
+        except TranscriptionError as exc:
+            # Chunks are kept so /complete can be retried; purge-stale removes them later.
+            rec.status, rec.error = "uploading", f"transcription_failed: {exc}"
+            audit(db, "recording.transcription_failed", device_id=ctx.device.id, detail={"recording_id": rec.id})
+            db.commit()
+            raise HTTPException(status_code=502, detail="transcription_failed")
+
+        rec.transcript_raw = tr.text
+        rec.validation = {**rec.validation, "transcriber": tr.provider, "model": tr.model, "is_mock": tr.is_mock}
+        rec.status, rec.error, rec.completed_at = "completed", None, utcnow()
+
+        if settings.keep_audio:
+            kept = settings.data_dir / "kept"
+            kept.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, kept / path.name)
+        db.execute(delete(Chunk).where(Chunk.recording_id == rec.id))
+        audit(
+            db,
+            "recording.completed",
+            device_id=ctx.device.id,
+            detail={"recording_id": rec.id, "bytes": total, "kept_audio": settings.keep_audio},
+        )
+        db.commit()
+        return _view(rec)
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def _fail(db: Session, rec: Recording, ctx: AuthContext, reason: str, status: int):
+    rec.status, rec.error = "failed", reason
+    db.execute(delete(Chunk).where(Chunk.recording_id == rec.id))
+    audit(db, "recording.failed", device_id=ctx.device.id, detail={"recording_id": rec.id, "reason": reason})
+    db.commit()
+    raise HTTPException(status_code=status, detail=reason)
+
+
+@router.get("/{recording_id}")
+def get_recording(
+    recording_id: str, ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
+) -> dict:
+    return _view(_own(db, ctx, recording_id))

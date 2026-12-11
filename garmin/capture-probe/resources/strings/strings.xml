@@ -1,0 +1,11 @@
+<strings>
+    <string id="AppName">AgentFlow Capture Probe</string>
+    <string id="FormatTitle">Audio format</string>
+    <string id="FmtOpus">OGG / Opus 16 kHz mono</string>
+    <string id="FmtWav">WAV / LPCM 16 kHz mono</string>
+    <string id="WindowTitle">Capture window (bytes)</string>
+    <string id="ModeTitle">Upload mode</string>
+    <string id="ModeChunked">Chunked (stream)</string>
+    <string id="ModeSingle">Single request after stop</string>
+    <string id="NrecTitle">Noise reduction (NREC)</string>
+</strings>
