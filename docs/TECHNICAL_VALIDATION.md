@@ -7,7 +7,7 @@ Every row states how it was verified. Only **hardware** rows count toward Phase 
 |---|---|
 | Dev machine | macOS 27.2.1, Apple M6 |
 | Connect IQ SDK | not installed yet (target 9.3.1) |
-| Watches | Forerunner 265 (owned; fw 29.05, CIQ 5.2.0, part 006-B4257-00) · supported capture watch: not yet acquired |
+| Watches | Forerunner 265 (owned; fw 29.05, system CIQ 6.0.4 per CIQ_LOG, app API level 5.2.0 per DeviceSettings.monkeyVersion, part 006-B4257-00) · supported capture watch: not yet acquired |
 | Phone | iPhone (iOS version: TBD) · Garmin Connect version: TBD |
 
 ## Research findings (documentation, 2026-12-10)
@@ -29,7 +29,7 @@ Every row states how it was verified. Only **hardware** rows count toward Phase 
 | M2 | Backend pytest suite (23 tests) on Python 3.12.16 + ffmpeg | — | mock (local ffmpeg, mock STT) | pass, incl. OGG/Opus round-trip | 2026-12-10 |
 | M3 | Real STT through full backend pipeline: macOS `say` phrase → Opus 16 kHz (2.83 s, 5,875 B) → 3 chunks → reassembly → ffprobe → OpenAI | Mac (no watch) | **synthetic speech, real API** | whisper-1 1.90 s, gpt-4o-mini-transcribe 1.03 s, gpt-transcribe 1.44 s; all three transcripts exact. Default set to gpt-4o-mini-transcribe | 2026-12-10 |
 | T1 | FR265 raw ByteArray bench (`:body` ByteArray + `Content-Type: application/octet-stream`), via iPhone/Garmin Connect | FR265 fw 29.05, CIQ 5.2.0 | **hardware** | **FAIL as expected: 1 KB 0/20, all `-200` INVALID_HTTP_HEADER_FIELDS_IN_REQUEST**; rejected on-watch, nothing reached the server; peak mem 17 KB / 764 KB. ⇒ CIQ 5.2 devices must use base64-in-JSON | 2026-12-11 |
-| T2a | FR265 base64-in-JSON bench, via iPhone/Garmin Connect | FR265 fw 29.05, CIQ 5.2.0 | **hardware** | **1 KB 20/20 (~0.28 s each), 4 KB 20/20 (~0.65 s), 8 KB 20/20 (~1.1 s)**, all byte counts verified server-side. App crashed (IQ!) building the 16 KB payload, suspected watchdog from the byte-by-byte fill loop (test-code bug); payload builder fixed, rerun pending | 2026-12-11 |
+| T2a | FR265 base64-in-JSON bench, via iPhone/Garmin Connect | FR265 fw 29.05, CIQ 5.2.0 | **hardware** | **1 KB 20/20 (~0.28 s each), 4 KB 20/20 (~0.65 s), 8 KB 20/20 (~1.1 s)**, all byte counts verified server-side. App crashed (IQ!) building the 16 KB payload. **CIQ_LOG confirms 'Watchdog Tripped Error - Code Executed Too Long' at Benchmark.mc:47 (`_payload` byte loop)**, a test-code bug; payload builder fixed, rerun pending. Lesson: no per-byte loops over KB-sized buffers in Monkey C | 2026-12-11 |
 | A1–A7 | Capture track | | hardware | blocked: no supported watch | |
 | B1 | FR265 + iPhone mic | | hardware | blocked: companion app not built | |
 
