@@ -35,4 +35,5 @@
 ## Verification
 - Backend 58/58 tests, bridge 16/16 tests (*mock*).
 - iOS onboarding screen checked in the simulator (*simulator only*).
-- Live through the watch: pending (ASK-2 plan path; ASK-3 API-key path, needs the user's own key).
+- Plan path through the watch: **PASS, verified on hardware 2026-12-12** (ASK-2: 2.9 s, billed to the user's Max plan).
+- API-key path (ASK-3): pending; it needs the user's own key.
