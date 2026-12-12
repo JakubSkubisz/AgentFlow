@@ -522,7 +522,17 @@ final class Coordinator: ObservableObject {
                 append("stop→transcript \(ms) ms")
                 // Keep watch messages small; the SDK asks for minimal message sizes.
                 let tidied = (lastThought?.cleanedText).map { !$0.isEmpty } ?? false
-                link.send(["type": "transcript", "text": String(text.prefix(400)), "cleaned": tidied ? 1 : 0]) { [weak self] res in
+                var msg: [String: Any] = ["type": "transcript", "text": String(text.prefix(400)), "cleaned": tidied ? 1 : 0]
+                // Voice routing (ADR 0021): "Notion, …" suggests a destination; Review confirms it.
+                if let t = lastThought, let m = VoiceRoute.parse(t.cleanedText.flatMap { $0.isEmpty ? nil : $0 } ?? t.originalTranscript) {
+                    t.routeRaw = m.destination.rawValue
+                    t.routedText = m.text
+                    try? thoughts.save()
+                    msg["text"] = String(m.text.prefix(400))
+                    msg["route"] = VoiceRoute.watchName(m.destination)
+                    append("voice route: \(m.destination.label)")
+                }
+                link.send(msg) { [weak self] res in
                     Task { @MainActor in self?.append("sent to watch: \(res)") }
                 }
             case .queued:

@@ -7,6 +7,7 @@
 //                   {"cmd" => "approve", "id" => String, "allow" => 0 | 1}  (Claude Code prompt)
 //   phone -> watch: {"type" => "state" | "transcript" | "error", "text" => String}
 //                   transcript also carries "cleaned" => 0 | 1 (Phase 2: text was tidied)
+//                   and "route" => "Claude" | "Claude Code" | "Type on Mac" | "Notion" (ADR 0021, optional)
 //                   {"type" => "answer" | "askError", "text" => String}  (Ask Claude, Phase 3)
 //                   {"type" => "step", "text" => String}  (Claude Code progress)
 //                   {"type" => "approval", "id" => String, "text" => String, "secs" => Number,
@@ -81,6 +82,8 @@ class PhoneMic {
             if (n instanceof Lang.Number) { _session.onWaiting(n); }
         } else if ("transcript".equals(type)) {
             _session.transcriptCleaned = d["cleaned"] == 1;
+            var r = d["route"];
+            _session.route = r instanceof Lang.String ? r : "";
             _session.onTranscript(text instanceof Lang.String ? text : "");
         } else if ("answer".equals(type)) {
             _session.onAnswer(text instanceof Lang.String ? text : "Answer ready on your phone");

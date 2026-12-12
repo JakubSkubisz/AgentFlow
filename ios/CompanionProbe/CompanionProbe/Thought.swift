@@ -65,6 +65,10 @@ final class Thought {
     var answerModel: String? = nil
     /// What the request cost on the user's own Claude account, when known (Claude Code).
     var costUSD: Double? = nil
+    /// Voice routing (ADR 0021): a destination spoken at the start ("Notion, …"). The text after
+    /// the command is what gets sent; the transcript itself is never changed.
+    var routeRaw: String? = nil
+    var routedText: String? = nil
 
     init(source: String, durationSeconds: Double) {
         id = UUID()
@@ -89,6 +93,7 @@ final class Thought {
 
     /// The text to show: cleaned when it exists, else the original.
     var displayText: String {
+        if let r = routedText, !r.isEmpty { return r }
         if let c = cleanedText, !c.isEmpty { return c }
         return originalTranscript
     }

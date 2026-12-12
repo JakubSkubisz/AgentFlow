@@ -27,6 +27,7 @@ class Session {
     var state = S_IDLE;
     var transcript = "";
     var transcriptCleaned = false;   // Phase 2: shown text is the tidied copy (original in Thoughts)
+    var route = "";                  // ADR 0021: destination spoken first ("Notion, …"), or ""
     var error = "";
     var recordStartedAt = 0;
     var stoppedAt = 0;

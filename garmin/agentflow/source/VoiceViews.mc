@@ -200,17 +200,25 @@ class ReviewView extends WatchUi.View {
         askX = cx;
         redoX = cx + btnW + gap;
         Theme.clear(dc);
-        var label = Nav.session.transcriptCleaned ? "Cleaned up" : "You said";
+        var routed = Nav.session.route.length() > 0;
+        var label = routed ? "To " + Nav.session.route
+                           : (Nav.session.transcriptCleaned ? "Cleaned up" : "You said");
         if (Nav.session.isShort()) {
             Theme.text(dc, cx, h * 15 / 100, Gfx.FONT_XTINY, label + " · short", Theme.AMBER);
         } else {
-            Theme.text(dc, cx, h * 15 / 100, Gfx.FONT_XTINY, label, Theme.MUTED);
+            Theme.text(dc, cx, h * 15 / 100, Gfx.FONT_XTINY, label, routed ? Theme.CORAL : Theme.MUTED);
         }
         Theme.wrapped(dc, cx, h * 40 / 100, w * 80 / 100, h * 36 / 100, Gfx.FONT_TINY, Nav.session.transcript, Theme.FG);
-        Theme.pill(dc, saveX, btnY, btnW, BTN_H, Theme.GREEN, "Save", 0xEAF3DE);
-        Theme.pill(dc, askX, btnY, btnW, BTN_H, Theme.PURPLE, "Ask", Theme.FG);
+        if (routed) {
+            // ADR 0021: the spoken destination is the default; Save and the other agents stay one step away.
+            Theme.pill(dc, saveX, btnY, btnW, BTN_H, Theme.PURPLE, "Send", Theme.FG);
+            Theme.pill(dc, askX, btnY, btnW, BTN_H, Theme.GREEN, "Save", 0xEAF3DE);
+        } else {
+            Theme.pill(dc, saveX, btnY, btnW, BTN_H, Theme.GREEN, "Save", 0xEAF3DE);
+            Theme.pill(dc, askX, btnY, btnW, BTN_H, Theme.PURPLE, "Ask", Theme.FG);
+        }
         Theme.pill(dc, redoX, btnY, btnW, BTN_H, Theme.SURFACE, "Redo", Theme.FG);
-        Theme.text(dc, cx, h * 81 / 100, Gfx.FONT_XTINY, "Up: ask · Down: redo", Theme.MUTED);
+        Theme.text(dc, cx, h * 81 / 100, Gfx.FONT_XTINY, routed ? "Start: send · Up: other" : "Up: ask · Down: redo", Theme.MUTED);
     }
 }
 
@@ -218,7 +226,12 @@ class ReviewDelegate extends WatchUi.BehaviorDelegate {
     hidden var _v;
     function initialize(v) { BehaviorDelegate.initialize(); _v = v; }
 
-    function onSelect() { Nav.session.save(); return true; }
+    function routed() { return Nav.session.route.length() > 0; }
+
+    function onSelect() {
+        if (routed()) { Nav.ask(Nav.session.route); } else { Nav.session.save(); }
+        return true;
+    }
     function onPreviousPage() { Nav.agents(); return true; }
     function onNextPage() { Nav.session.redo(); return true; }
     function onBack() { Nav.session.discard(); return true; }
@@ -226,9 +239,9 @@ class ReviewDelegate extends WatchUi.BehaviorDelegate {
     function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean {
         var p = evt.getCoordinates();
         if (Theme.hit(p[0], p[1], _v.saveX, _v.btnY, _v.btnW, _v.BTN_H)) {
-            Nav.session.save();
+            if (routed()) { Nav.ask(Nav.session.route); } else { Nav.session.save(); }
         } else if (Theme.hit(p[0], p[1], _v.askX, _v.btnY, _v.btnW, _v.BTN_H)) {
-            Nav.agents();
+            if (routed()) { Nav.session.save(); } else { Nav.agents(); }
         } else if (Theme.hit(p[0], p[1], _v.redoX, _v.btnY, _v.btnW, _v.BTN_H)) {
             Nav.session.redo();
         }

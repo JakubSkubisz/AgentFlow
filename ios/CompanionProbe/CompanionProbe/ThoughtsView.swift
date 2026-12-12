@@ -122,6 +122,15 @@ struct ThoughtDetailView: View {
 
     var body: some View {
         Form {
+            if let r = thought.routedText, !r.isEmpty {
+                Section {
+                    Text(r).textSelection(.enabled)
+                } header: {
+                    Text("Spoken destination: \(Thought.Destination(rawValue: thought.routeRaw ?? "")?.label ?? "…")")
+                } footer: {
+                    Text("You started by saying where it should go; this is the rest. The full transcript is below.")
+                }
+            }
             if let c = thought.cleanedText, !c.isEmpty {
                 Section("Cleaned up") { Text(c).textSelection(.enabled) }
             }
