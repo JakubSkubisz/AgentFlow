@@ -3,7 +3,6 @@ name = "agentflow-bridge"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "claude-agent-sdk>=0.2.193",
     "httpx>=0.29.0",
 ]
 

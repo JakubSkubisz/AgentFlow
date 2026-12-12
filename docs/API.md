@@ -27,3 +27,9 @@ Authenticated endpoints need `Authorization: Bearer <token>`.
 | `POST /v0/diagnostics/report` | diagnostics | JSON object ≤32 KB | stored in audit log |
 
 Supported formats: `ogg/opus`, `wav/lpcm` (watch), `m4a/aac` (phone).
+
+## Claude Code tasks and the desktop bridge (Phase 4, ADR 0009)
+- `POST /v0/tasks` with `{"agent": "claude_code", "prompt", "project"}`. 503 `mac_offline` when no bridge heartbeat in 60 s; 422 for a folder the bridge didn't list.
+- `GET /v0/tasks/{id}` adds `project`, `step` (latest progress line), `cost_usd`, and `approval {id, tool, title, detail, expires_in_s}` while Claude Code waits for permission.
+- `POST /v0/tasks/{id}/approvals/{aid}` `{"decision": "allow" | "deny"}` (scope `agent:ask`). Repeating the same answer is fine; a different answer, or one after expiry, returns 409.
+- Bridge only (scope `bridge:run`): `POST /v0/bridge/heartbeat`, `POST /v0/bridge/claim` (long-poll, 204 when idle), `GET /v0/bridge/tasks/{id}`, `POST /v0/bridge/tasks/{id}/progress`, `POST /v0/bridge/tasks/{id}/approvals`, `GET /v0/bridge/approvals/{aid}` (long-poll), `POST /v0/bridge/tasks/{id}/finish`.

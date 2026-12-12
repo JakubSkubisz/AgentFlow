@@ -1,29 +1,31 @@
-"""Runs one Claude Code task with the Claude Agent SDK (ADR 0009).
+"""Runs one task with the user's own, unmodified Claude Code (ADR 0009).
 
-Permissions use Claude Code's own system, never bypassed: mode acceptEdits (file edits
-inside the task's folder run freely, as the user chose), everything else that Claude
-Code would ask about goes to can_use_tool, which relays the prompt to the user's watch
-and waits for Allow / Deny. No answer within the server's window = deny."""
+`claude -p` runs in the task's allowlisted folder, signed in however the user signed it
+in (Pro/Max plan or their own API key; AgentFlow never touches the credential). Claude
+Code's own permission system decides, never bypassed: mode acceptEdits (file edits in the
+folder run freely, as the user chose); anything else Claude Code would ask about goes to
+a PermissionRequest hook (hook.py), which hands it to this process over a private Unix
+socket; we relay it to the watch and wait. No answer within the server's window = deny.
+
+--restricted: the user's own settings and allow rules are not loaded (so they can't skip
+the watch), file tools are confined to the folder, bypassPermissions is refused.
+--strict-mcp-config with no config: no MCP servers or connectors."""
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import os
+import shlex
+import shutil
+import sys
+import tempfile
 import time
-from typing import Any, Callable
+from pathlib import Path
+from typing import Any, Optional
 
-from claude_agent_sdk import (
-    AssistantMessage,
-    ClaudeAgentOptions,
-    ClaudeSDKClient,
-    PermissionResultAllow,
-    PermissionResultDeny,
-    ResultMessage,
-    ToolUseBlock,
-)
-
-from . import fmt
+from . import claude_cli, fmt, hook
 from .config import Config
-from .credentials import NoCredentials, claude_env
 
 log = logging.getLogger("agentflow.bridge")
 
@@ -34,56 +36,85 @@ watch as a short line for Allow / Deny, so keep commands focused and well descri
 Stay inside the current folder. When you finish, reply with a brief report, and make its \
 last line exactly "Summary: " followed by at most 10 words for the watch screen."""
 
-# Never allowed, whatever the user taps (Claude Code deny rules apply in every mode).
+TOOLS = "Read,Edit,Write,Glob,Grep,Bash"
+# Never allowed, whatever the user taps (deny rules come before every other check).
 DENY_RULES = ["Bash(sudo *)", "Bash(git push *)", "Bash(rm -rf /*)", "Bash(curl * | sh*)"]
-
+HOOK_TIMEOUT_S = 300
 STEP_EVERY_S = 2.0
+LINE_LIMIT = 16 * 1024 * 1024
 
 
 class TaskRun:
-    def __init__(self, cfg: Config, server, task: dict[str, Any],
-                 client_factory: Callable[..., Any] = ClaudeSDKClient, env_factory=claude_env):
+    def __init__(self, cfg: Config, server, task: dict[str, Any], claude: Optional[Path] = None):
         self.cfg, self.server, self.task = cfg, server, task
         self.tid: str = task["id"]
-        self._client_factory = client_factory
-        self._env_factory = env_factory
-        self.denied: str | None = None
+        self.claude = claude
+        self.denied: Optional[str] = None
         self.cancelled = False
+        self.model: Optional[str] = cfg.model
         self._last_step = 0.0
+        self._ask_lock = asyncio.Lock()   # one prompt on the watch at a time
+        self._proc: Optional[asyncio.subprocess.Process] = None
 
-    async def can_use_tool(self, tool: str, inp: dict[str, Any], ctx) -> Any:
-        title, detail = fmt.approval_title(tool, inp), fmt.approval_detail(tool, inp)
-        aid = await self.server.request_approval(self.tid, tool, title, detail)
-        if aid is None:
-            self.cancelled = True
-            return PermissionResultDeny(message="The task was cancelled.", interrupt=True)
-        log.info("task %s: approval %s requested (%s)", self.tid[:8], aid[:8], tool)
-        decision = await self.server.wait_approval(aid)
-        log.info("task %s: approval %s %s", self.tid[:8], aid[:8], decision)
-        if decision == "allowed":
-            return PermissionResultAllow(updated_input=inp)
-        if decision == "cancelled":
-            self.cancelled = True
-            return PermissionResultDeny(message="The task was cancelled.", interrupt=True)
-        self.denied = title
-        why = "denied it on their watch" if decision == "denied" else "didn't answer in time"
-        return PermissionResultDeny(message=f"The user {why}. Stop here.", interrupt=True)
+    # -- permission prompts (from hook.py) --------------------------------------------
 
-    def options(self, cwd, env) -> ClaudeAgentOptions:
-        return ClaudeAgentOptions(
-            cwd=str(cwd),
-            model=self.cfg.model,
-            permission_mode="acceptEdits",
-            can_use_tool=self.can_use_tool,
-            disallowed_tools=DENY_RULES,
-            setting_sources=[],          # the user's own allow rules must not skip the watch
-            system_prompt={"type": "preset", "preset": "claude_code", "append": APPEND_PROMPT},
-            max_turns=self.cfg.max_turns,
-            max_budget_usd=self.cfg.max_budget_usd,
-            env=env,
-        )
+    async def decide(self, tool: str, inp: dict[str, Any]) -> dict[str, str]:
+        async with self._ask_lock:
+            if self.cancelled or self.denied:
+                return {"behavior": "deny", "message": "The task is stopping."}
+            title, detail = fmt.approval_title(tool, inp), fmt.approval_detail(tool, inp)
+            aid = await self.server.request_approval(self.tid, tool, title, detail)
+            if aid is None:
+                self.cancelled = True
+                return {"behavior": "deny", "message": "The task was cancelled."}
+            log.info("task %s: approval %s requested (%s)", self.tid[:8], aid[:8], tool)
+            decision = await self.server.wait_approval(aid)
+            log.info("task %s: approval %s %s", self.tid[:8], aid[:8], decision)
+            if decision == "allowed":
+                return {"behavior": "allow"}
+            if decision == "cancelled":
+                self.cancelled = True
+                return {"behavior": "deny", "message": "The task was cancelled."}
+            self.denied = title
+            why = "denied it on their watch" if decision == "denied" else "didn't answer in time"
+            return {"behavior": "deny", "message": f"The user {why}. Stop here."}
 
-    async def _step(self, client, tool: str, inp: dict[str, Any]) -> None:
+    async def _on_hook(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        reply = {"behavior": "deny", "message": "Bad request."}
+        try:
+            req = json.loads(await reader.readline())
+            reply = await self.decide(str(req.get("tool_name", "")), req.get("tool_input") or {})
+        except Exception as e:
+            log.warning("task %s: permission relay failed: %s", self.tid[:8], e)
+            reply = {"behavior": "deny", "message": "AgentFlow couldn't reach the watch. Stop here."}
+        finally:
+            try:
+                writer.write(json.dumps(reply).encode() + b"\n")
+                await writer.drain()
+                writer.close()
+            except Exception:
+                pass
+
+    # -- the Claude Code process -------------------------------------------------------
+
+    def args(self, sock: str) -> list[str]:
+        hook_cmd = f"{shlex.quote(sys.executable)} {shlex.quote(hook.__file__)} {shlex.quote(sock)}"
+        settings = {
+            "permissions": {"deny": DENY_RULES},
+            "hooks": {"PermissionRequest": [{"matcher": "*", "hooks": [
+                {"type": "command", "command": hook_cmd, "timeout": HOOK_TIMEOUT_S}]}]},
+        }
+        a = [str(self.claude), "-p", "--output-format", "stream-json", "--verbose",
+             "--permission-mode", "acceptEdits", "--restricted", "--tools", TOOLS,
+             "--strict-mcp-config", "--settings", json.dumps(settings),
+             "--no-session-persistence", "--max-turns", str(self.cfg.max_turns),
+             "--max-budget-usd", f"{self.cfg.max_budget_usd:g}",
+             "--append-system-prompt", APPEND_PROMPT]
+        if self.cfg.model:
+            a += ["--model", self.cfg.model]
+        return a
+
+    async def _step(self, tool: str, inp: dict[str, Any]) -> None:
         now = time.monotonic()
         if now - self._last_step < STEP_EVERY_S:
             return
@@ -91,65 +122,113 @@ class TaskRun:
         try:
             if await self.server.progress(self.tid, fmt.progress_step(tool, inp)) == "cancelled":
                 self.cancelled = True
-                await client.interrupt()
+                self._stop()
         except Exception as e:     # progress is best effort
             log.warning("task %s: progress failed: %s", self.tid[:8], e)
+
+    def _stop(self) -> None:
+        if self._proc and self._proc.returncode is None:
+            self._proc.terminate()
+
+    async def _end(self) -> None:
+        """Stop Claude Code and wait for it to exit (kill after 5 s)."""
+        if not self._proc or self._proc.returncode is not None:
+            return
+        self._proc.terminate()
+        try:
+            async with asyncio.timeout(5):
+                await self._proc.wait()
+        except TimeoutError:
+            self._proc.kill()
+            await self._proc.wait()
+
+    async def _read(self, proc) -> tuple[Optional[dict], str]:
+        result: Optional[dict] = None
+        async def drain_err() -> str:
+            tail = b""
+            async for line in proc.stderr:
+                tail = (tail + line)[-4000:]
+            return tail.decode(errors="replace")
+        err_task = asyncio.create_task(drain_err())
+        async for raw in proc.stdout:
+            try:
+                ev = json.loads(raw)
+            except ValueError:
+                continue
+            kind = ev.get("type")
+            if kind == "system" and ev.get("subtype") == "init":
+                self.model = ev.get("model") or self.model
+            elif kind == "assistant":
+                for b in (ev.get("message") or {}).get("content") or []:
+                    if isinstance(b, dict) and b.get("type") == "tool_use":
+                        await self._step(b.get("name", ""), b.get("input") or {})
+            elif kind == "result":
+                result = ev
+        await proc.wait()
+        return result, await err_task
 
     async def run(self) -> None:
         cwd = self.cfg.projects.get(self.task.get("project") or "")
         if cwd is None:
             await self.server.finish(self.tid, ok=False, error="That folder isn't allowed on the Mac.")
             return
-        try:
-            env = self._env_factory()
-        except NoCredentials as e:
-            log.warning("task %s: %s", self.tid[:8], e)
-            await self.server.finish(self.tid, ok=False, error="Claude sign-in needed on the Mac.")
+        self.claude = self.claude or claude_cli.find(self.cfg.claude_path)
+        if self.claude is None:
+            log.warning("task %s: %s", self.tid[:8], claude_cli.INSTALL_HINT)
+            await self.server.finish(self.tid, ok=False, error="Claude Code isn't installed on the Mac.")
             return
-        result: ResultMessage | None = None
+        tmp = tempfile.mkdtemp(prefix="af-")          # mode 0700: only this user
+        sock = os.path.join(tmp, "s")
+        relay = await asyncio.start_unix_server(self._on_hook, path=sock)
+        result: Optional[dict] = None
+        err = ""
         try:
+            self._proc = await asyncio.create_subprocess_exec(
+                *self.args(sock), cwd=str(cwd), stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, limit=LINE_LIMIT)
+            self._proc.stdin.write(self.task["prompt"].encode())   # stdin: never parsed as flags
+            await self._proc.stdin.drain()
+            self._proc.stdin.close()
             async with asyncio.timeout(self.cfg.task_timeout_s):
-                async with self._client_factory(options=self.options(cwd, env)) as client:
-                    await client.query(self.task["prompt"])
-                    async for m in client.receive_response():
-                        if isinstance(m, AssistantMessage):
-                            for b in m.content:
-                                if isinstance(b, ToolUseBlock):
-                                    await self._step(client, b.name, b.input)
-                        elif isinstance(m, ResultMessage):
-                            result = m
+                result, err = await self._read(self._proc)
         except TimeoutError:
-            await self.server.finish(self.tid, ok=False, error="Took too long. Stopped.",
-                                     cost_usd=getattr(result, "total_cost_usd", None), model=self.cfg.model)
+            await self._end()
+            await self.server.finish(self.tid, ok=False, error="Took too long. Stopped.", model=self.model)
             return
         except Exception as e:
+            await self._end()
             log.exception("task %s: Claude Code failed", self.tid[:8])
             await self.server.finish(self.tid, ok=False, error=fmt.clip(f"Claude Code failed: {type(e).__name__}", 120))
             return
-        await self.report(result)
+        finally:
+            relay.close()
+            shutil.rmtree(tmp, ignore_errors=True)
+        await self.report(result, err)
 
-    async def report(self, r: ResultMessage | None) -> None:
-        cost = getattr(r, "total_cost_usd", None)
+    async def report(self, r: Optional[dict], stderr: str = "") -> None:
+        cost = (r or {}).get("total_cost_usd")
+        done = dict(cost_usd=cost, model=self.model)
         if self.cancelled:
-            await self.server.finish(self.tid, ok=False, error="Cancelled.", cost_usd=cost, model=self.cfg.model)
+            await self.server.finish(self.tid, ok=False, error="Cancelled.", **done)
             return
         if self.denied:
-            await self.server.finish(self.tid, ok=False, error=fmt.clip(f"Stopped: you denied “{self.denied}”", 120),
-                                     cost_usd=cost, model=self.cfg.model)
+            await self.server.finish(self.tid, ok=False, error=fmt.clip(f"Stopped: you denied “{self.denied}”", 120), **done)
             return
-        if r is None:
-            await self.server.finish(self.tid, ok=False, error="Claude Code stopped without a result.")
+        text = str((r or {}).get("result") or "")
+        if r is None or r.get("is_error") or r.get("subtype") != "success":
+            sub = (r or {}).get("subtype", "")
+            reasons = {
+                "error_max_turns": "Stopped: too many steps.",
+                "error_max_budget_usd": f"Stopped at the ${self.cfg.max_budget_usd:g} limit.",
+            }
+            err = reasons.get(sub, "Claude Code stopped with an error.")
+            blob = (text + " " + stderr).lower()
+            if (r or {}).get("api_error_status") in (401, 403) or "/login" in blob or "not logged in" in blob:
+                err = "Claude Code isn't signed in on the Mac."
+            elif r is None:
+                log.warning("task %s: no result; stderr: %s", self.tid[:8], fmt.clip(stderr, 300))
+                err = "Claude Code stopped without a result."
+            await self.server.finish(self.tid, ok=False, error=err, **done)
             return
-        if r.subtype == "success" and not r.is_error:
-            summary, answer = fmt.split_summary(r.result or "")
-            await self.server.finish(self.tid, ok=True, summary=summary, answer=answer,
-                                     cost_usd=cost, model=self.cfg.model)
-            return
-        reasons = {
-            "error_max_turns": "Stopped: too many steps.",
-            "error_max_budget_usd": f"Stopped at the ${self.cfg.max_budget_usd:g} limit.",
-        }
-        err = reasons.get(r.subtype, "Claude Code stopped with an error.")
-        if r.api_error_status in (401, 403):
-            err = "Claude sign-in on the Mac was refused."
-        await self.server.finish(self.tid, ok=False, error=err, cost_usd=cost, model=self.cfg.model)
+        summary, answer = fmt.split_summary(text)
+        await self.server.finish(self.tid, ok=True, summary=summary, answer=answer, **done)

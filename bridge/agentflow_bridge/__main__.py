@@ -7,7 +7,7 @@ import sys
 
 import httpx
 
-from . import config
+from . import claude_cli, config
 from .api import Server
 from .runner import TaskRun
 
@@ -30,7 +30,18 @@ async def main() -> int:
     server = Server(cfg.server, cfg.token())
     names = list(cfg.projects)
     log.info("bridge up: server %s, folders %s, model %s, cap $%g/task",
-             cfg.server, ", ".join(f"{n}={p}" for n, p in cfg.projects.items()), cfg.model, cfg.max_budget_usd)
+             cfg.server, ", ".join(f"{n}={p}" for n, p in cfg.projects.items()),
+             cfg.model or "Claude Code default", cfg.max_budget_usd)
+    claude = claude_cli.find(cfg.claude_path)
+    if claude is None:
+        log.warning("Claude Code not found. %s", claude_cli.INSTALL_HINT)
+    else:
+        st = claude_cli.status(claude)
+        if st.get("loggedIn"):
+            log.info("Claude Code %s: signed in (%s%s); usage is billed to that account", claude,
+                     st.get("authMethod"), f", {st['subscriptionType']}" if st.get("subscriptionType") else "")
+        else:
+            log.warning("Claude Code %s is not signed in. Run `claude` once in Terminal to sign in.", claude)
     hb = asyncio.create_task(heartbeat(server, names))
     backoff = 1.0
     try:

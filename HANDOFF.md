@@ -78,13 +78,21 @@ Done 2026-12-12 (verified on hardware):
 - Server: `backend/app/agents/` (adapter, `ClaudeAgent` with `claude-opus-5-5` at effort low, `MockAgent`, task runner) and `backend/app/api/tasks.py`. Scope `agent:ask`, already granted to the iPhone.
 - Phone: `askClaude` in `Coordinator.swift` (create task, poll ≤90 s, store answer in `result`, ack). Thoughts shows "Claude's answer".
 - Watch: `AskViews.mc` ("Thinking" screen, answer screen). Claude Code is still a preview.
-- The user's claude.ai Pro/Max chat subscription can't serve API calls; Phase 4 will use the Mac's own Claude Code login for Claude Code tasks.
+- The user's claude.ai Pro/Max chat subscription can't serve API calls from our server. Claude Code tasks (Phase 4) use the user's own Claude Code sign-in instead.
+
+**Phase 4, Claude Code from the watch: built 2026-12-12 (ADR 0009); hardware test CC-1 pending.**
+- Direction (user, 2026-12-12): every user brings their own Claude (Pro/Max plan or API key); the developer pays no model costs.
+- Bridge (`bridge/`, `scripts/run-bridge.sh`) runs on the Mac and drives the user's own `claude` CLI (`claude -p`, `--restricted`, acceptEdits). Permission prompts reach the watch through the PermissionRequest hook (`bridge/agentflow_bridge/hook.py`). Never automate approvals.
+- Config `~/.agentflow/bridge.toml` (folder `sandbox` = `~/AgentFlow-Sandbox`, $1 cap); token `~/.agentflow/bridge-token` (0600), made with `agentflow-admin.sh bridge-token`.
+- Needs Claude Code installed and signed in on the Mac (`curl -fsSL https://claude.ai/install.sh | bash`, then `claude` once). The bridge log says at startup whether it's signed in.
+- Phone: `askAgent` in `Coordinator.swift` (Claude and Claude Code, approvals forwarded, notification). Watch: Working screen with live step, `AskApprovalView` (press twice to Allow, Back denies).
 - Phone app reinstalled 2026-12-12 (free-team build now expires ~Dec 19). Watch app sideloaded the same day.
 - If the public URL fails: Tailscale had disconnected on 2026-12-12; `Tailscale up` then `scripts/tunnel.sh funnel` fixed it.
 - `scripts/agentflow-admin.sh tasks` shows recent tasks (status and timing, never text).
 
 Next build steps after that:
-1. **Phase 4:** the Claude Code desktop bridge (Agent SDK, own sessions, approvals on the watch).
+1. **Phase 4 hardware test (CC-1):** install the phone and watch apps, record a Claude Code request, approve on the watch.
+   Then move the rest off the developer's accounts: speech-to-text on the iPhone, Ask Claude through the user's own Claude Code or key.
 2. **Phase 2:** transcript cleanup, with the original kept separately.
 3. **Live Activity** "Armed" badge on the lock screen: **on hold** (the user said 2026-12-12). Needs a widget extension target.
 

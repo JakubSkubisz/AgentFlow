@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Desktop bridge for Claude Code tasks (ADR 0009). Runs on the user's Mac with the
-# user's own Claude credentials: ANTHROPIC_API_KEY if exported, else the Console
-# sign-in from `ant auth login`. Config: ~/.agentflow/bridge.toml.
+# Desktop bridge for Claude Code tasks (ADR 0009). Runs on the user's Mac and drives the
+# user's own Claude Code install (`claude`), signed in by the user through Anthropic's
+# own flow (Pro/Max plan or their own API key). Config: ~/.agentflow/bridge.toml.
 set -euo pipefail
 cd "$(dirname "$0")/../bridge"
 if [[ ! -f ~/.agentflow/bridge.toml || ! -f ~/.agentflow/bridge-token ]]; then
