@@ -92,7 +92,7 @@ Done 2026-12-12 (verified on hardware):
 
 Next build steps after that:
 0. **Phase 5 built (ADR 0012):** accounts by email code (mock mailer until a Resend domain is set: the code is in the server log as [MOCK]); devices added and removed on the phone (watch: Settings → Watch pairing; Mac: `scripts/pair-mac.sh`); token rotation; risky commands (Are you sure? / block); Always allow → native Claude Code allow rules. Verified on hardware 2026-12-12 (P5-1..3). Before a public launch: Resend domain, AGENTFLOW_EMAIL_PEPPER, a per-account daily transcription cap.
-0. **Phase 2 built (ADR 0011):** OpenAI cleanup (`gpt-6-luna`) kept apart from the original with an intent guard; watch Review shows "Cleaned up"; Setup → Word list; watch "Type on Mac" (bridge pastes at the cursor; needs Accessibility for the app running the bridge, else it copies). Verified on hardware 2026-12-12 (P2-1, P2-2). OpenAI retires `gpt-4o-mini-transcribe` on 2027-02-26: move to `gpt-transcribe` before then.
+0. **Phase 2 built (ADR 0011):** OpenAI cleanup (`gpt-6-luna`) kept apart from the original with an intent guard; watch Review shows "Cleaned up"; Setup → Word list; watch "Type on Mac" (bridge pastes at the cursor; needs Accessibility for the app running the bridge, else it copies). Verified on hardware 2026-12-12 (P2-1, P2-2). Transcription moved to `gpt-transcribe` (ADR 0013), with the word list sent as `keywords`.
 0. **Ask Claude on the user's own Claude (ADR 0010):** onboarding on the phone chooses Claude plan (through the Mac) or API key (phone-direct, Keychain). Server default `AGENTFLOW_AGENT=bridge` never calls Claude. ASK-2 (plan) verified on hardware 2026-12-12; ASK-3 (API key) pending.
 1. **Transcription stays on the developer's OpenAI key** (user decision 2026-12-12: cheap, ~$0.0015 per recording). Claude costs are all on each user's own account.
 3. **Live Activity** "Armed" badge on the lock screen: **on hold** (the user said 2026-12-12). Needs a widget extension target.
@@ -238,7 +238,7 @@ scripts/agentflow-admin.sh purge-stale
   ```bash
   cd backend && uv run --group dev pytest -q
   ```
-  - Transcription uses `gpt-4o-mini-transcribe`. The key is only in `backend/.env`. **Never print or stage it.**
+  - Transcription uses `gpt-transcribe` (ADR 0013). The key is only in `backend/.env`. **Never print or stage it.**
 - **`scripts/`** — `run-backend.sh`, `tunnel.sh`, `agentflow-admin.sh`, `build-watch.sh`, `security-check.py`.
 
 ## 6. Rules that must not slip

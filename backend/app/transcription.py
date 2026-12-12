@@ -28,7 +28,18 @@ class TranscriptionError(RuntimeError):
 
 
 class Transcriber(Protocol):
-    def transcribe(self, path: Path, container: str, prompt: Optional[str] = None) -> TranscriptionResult: ...
+    def transcribe(self, path: Path, container: str, prompt: Optional[str] = None,
+                   keywords: Optional[list[str]] = None) -> TranscriptionResult: ...
+
+
+def clean_keywords(words: list[str]) -> list[str]:
+    """gpt-transcribe `keywords`: one line each, no '<', '>', CR or LF (OpenAI reference)."""
+    out = []
+    for w in words:
+        w = " ".join(str(w).split()).replace("<", "").replace(">", "")
+        if w and w not in out:
+            out.append(w[:40])
+    return out[:50]
 
 
 def vocabulary_prompt(words: list[str]) -> Optional[str]:
@@ -42,9 +53,11 @@ class MockTranscriber:
         self.text = text
         self.calls = 0
 
-    def transcribe(self, path: Path, container: str, prompt: Optional[str] = None) -> TranscriptionResult:
+    def transcribe(self, path: Path, container: str, prompt: Optional[str] = None,
+                   keywords: Optional[list[str]] = None) -> TranscriptionResult:
         self.calls += 1
         self.last_prompt = prompt
+        self.last_keywords = keywords
         return TranscriptionResult(text=self.text, provider="mock", model="mock", is_mock=True)
 
 
@@ -53,17 +66,22 @@ class WhisperTranscriber:
 
     URL = "https://api.openai.com/v1/audio/transcriptions"
 
-    def __init__(self, api_key: str, model: str = "gpt-4o-mini-transcribe", timeout_s: float = 60.0) -> None:
+    def __init__(self, api_key: str, model: str = "gpt-transcribe", timeout_s: float = 60.0) -> None:
         if not api_key:
             raise TranscriptionError("OPENAI_API_KEY is not set")
         self.api_key = api_key
         self.model = model
         self.timeout_s = timeout_s
 
-    def transcribe(self, path: Path, container: str, prompt: Optional[str] = None) -> TranscriptionResult:
-        data = {"model": self.model, "response_format": "json"}
-        if prompt:
-            data["prompt"] = prompt
+    def transcribe(self, path: Path, container: str, prompt: Optional[str] = None,
+                   keywords: Optional[list[str]] = None) -> TranscriptionResult:
+        data: dict = {"model": self.model, "response_format": "json"}
+        if self.model.startswith("gpt-transcribe") and keywords:
+            # gpt-transcribe takes the word list as `keywords` (form field keywords[]). Checked
+            # live 2026-12-12: names spelled exactly, where a "Vocabulary:" prompt missed one.
+            data["keywords[]"] = clean_keywords(keywords)
+        elif prompt:
+            data["prompt"] = prompt   # older models (gpt-4o-mini-transcribe, retired 2027-02-26)
         with path.open("rb") as fh:
             files = {"file": (f"audio.{container}", fh, MIME.get(container, "application/octet-stream"))}
             try:
@@ -79,9 +97,9 @@ class WhisperTranscriber:
         if resp.status_code != 200:
             raise TranscriptionError(f"provider returned {resp.status_code}: {resp.text[:200]}")
         body = resp.json()
-        return TranscriptionResult(
-            text=body.get("text", ""), provider="openai", model=self.model, language=body.get("language")
-        )
+        langs = body.get("languages") or []        # gpt-transcribe: [{"code": "en"}]
+        language = body.get("language") or (langs[0].get("code") if langs and isinstance(langs[0], dict) else None)
+        return TranscriptionResult(text=body.get("text", ""), provider="openai", model=self.model, language=language)
 
 
 def make_transcriber(kind: str, api_key: str, model: str) -> Transcriber:

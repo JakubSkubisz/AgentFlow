@@ -44,7 +44,7 @@
 - A second AI provider (OpenAI) now writes text. Claude remains the only agent.
 - Cleanup adds about 2 s before Review.
 - Each recording costs the developer about $0.0015 for transcription plus about $0.00005 for cleanup.
-- OpenAI shuts down `gpt-4o-mini-transcribe` on 2027-02-26 (speech-to-text guide); its replacement is `gpt-transcribe`. A follow-up is needed before then.
+- OpenAI shuts down `gpt-4o-mini-transcribe` on 2027-02-26 (speech-to-text guide); its replacement is `gpt-transcribe`. Done in ADR 0013.
 
 ## Verification
 - Backend 66/66 tests, 8 of them for cleanup and dictation; bridge 20/20 (*mock*).

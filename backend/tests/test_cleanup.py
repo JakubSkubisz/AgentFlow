@@ -46,7 +46,7 @@ def test_guard_allows_tidying_only():
 def test_original_kept_and_cleaned_separate(settings):
     client, auth, rid, j, tr, cl = record(settings, vocabulary=["AgentFlow", "Garmin"])
     assert j["transcript"] == SPOKEN and j["cleaned"] == TIDY and j["cleanup"] == "cleaned"
-    assert tr.last_prompt == "Vocabulary: AgentFlow, Garmin"
+    assert tr.last_prompt == "Vocabulary: AgentFlow, Garmin" and tr.last_keywords == ["AgentFlow", "Garmin"]
     assert cl.calls == [(SPOKEN, ["AgentFlow", "Garmin"])]
 
 
@@ -80,3 +80,27 @@ def test_word_list_limits(settings, client, auth):
 
 def test_no_cleaner_means_original_only():
     assert cleanup.run(None, SPOKEN, []).status == "unchanged"
+
+
+def test_gpt_transcribe_gets_the_word_list_as_keywords(monkeypatch, tmp_path):
+    """gpt-transcribe (replaces gpt-4o-mini-transcribe, shut down 2027-02-26) takes keywords[]."""
+    import httpx
+    from app.transcription import WhisperTranscriber
+    sent = {}
+
+    def post(url, headers, data, files, timeout):
+        sent.update(data)
+        return httpx.Response(200, json={"text": "Ask AgentFlow", "languages": [{"code": "en"}],
+                                         "usage": {"type": "duration", "seconds": 2}})
+    monkeypatch.setattr(httpx, "post", post)
+    f = tmp_path / "a.m4a"
+    f.write_bytes(b"x")
+    r = WhisperTranscriber("k").transcribe(f, "m4a", prompt="Vocabulary: AgentFlow",
+                                           keywords=["AgentFlow", "Kubisz <x>", "AgentFlow", "two\nlines"])
+    assert sent["model"] == "gpt-transcribe" and "prompt" not in sent
+    assert sent["keywords[]"] == ["AgentFlow", "Kubisz x", "two lines"]
+    assert r.language == "en" and r.text == "Ask AgentFlow"
+    old = {}
+    monkeypatch.setattr(httpx, "post", lambda url, headers, data, files, timeout: (old.update(data), httpx.Response(200, json={"text": "x", "language": "en"}))[1])
+    WhisperTranscriber("k", model="gpt-4o-mini-transcribe").transcribe(f, "m4a", prompt="Vocabulary: A", keywords=["A"])
+    assert old["prompt"] == "Vocabulary: A" and "keywords[]" not in old

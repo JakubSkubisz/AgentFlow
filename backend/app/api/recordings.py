@@ -276,7 +276,8 @@ def complete(
 
         try:
             tr = request.app.state.transcriber.transcribe(
-                path, rec.container, prompt=vocabulary_prompt(rec.vocabulary or []))
+                path, rec.container, prompt=vocabulary_prompt(rec.vocabulary or []),
+                keywords=rec.vocabulary or None)
         except TranscriptionError as exc:
             # Chunks are kept so /complete can be retried; purge-stale removes them later.
             rec.status, rec.error = "uploading", f"transcription_failed: {exc}"
