@@ -99,6 +99,45 @@ final class BackendClient {
         throw lastError!
     }
 
+    // MARK: Agent tasks (Phase 3, ADR 0008)
+
+    struct AgentTask: Decodable {
+        let id: String
+        let status: String          // queued | running | awaiting_approval | completed | failed | cancelled
+        let summary: String?
+        let answer: String?
+        let error: String?
+        let model: String?
+        let is_mock: Bool?
+        var finished: Bool { ["completed", "failed", "cancelled"].contains(status) }
+    }
+
+    /// Asks an agent. The idempotency key makes a retried request the same task (never billed twice).
+    func createTask(agent: String, prompt: String, key: String, recordingID: String?) async throws -> AgentTask {
+        var body: [String: Any] = ["agent": agent, "prompt": prompt]
+        if let recordingID { body["recording_id"] = recordingID }
+        return try await json("POST", "/v0/tasks", body: body, extraHeaders: ["Idempotency-Key": key])
+    }
+
+    func getTask(_ id: String) async throws -> AgentTask {
+        var req = try request("GET", "/v0/tasks/\(id)")
+        req.timeoutInterval = 15
+        let (data, resp) = try await session.data(for: req)
+        try check(resp, data)
+        return try JSONDecoder().decode(AgentTask.self, from: data)
+    }
+
+    func cancelTask(_ id: String) async {
+        _ = try? await json("POST", "/v0/tasks/\(id)/cancel", body: [:]) as AgentTask
+    }
+
+    /// The answer is stored on the phone: the server erases the question and answer (ADR 0007).
+    func ackTask(_ id: String) async {
+        for _ in 0..<2 {
+            if (try? await json("POST", "/v0/tasks/\(id)/ack", body: [:]) as AgentTask) != nil { return }
+        }
+    }
+
     // MARK: Plumbing
 
     /// Tells the server the transcript is stored on the phone, so it erases its copy (ADR 0007).

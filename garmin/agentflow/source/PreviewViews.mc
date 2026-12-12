@@ -10,7 +10,7 @@ using Toybox.WatchUi;
 
 class AgentView extends WatchUi.View {
     const AGENTS = ["Claude", "Claude Code"];
-    const SUBS = ["Chat and answers", "On your computer"];
+    const SUBS = ["Answers on your phone", "Preview only"];
     var sel = 0;
     var cx = 0;
     var rowY = [0, 0];
@@ -26,7 +26,6 @@ class AgentView extends WatchUi.View {
         rowW = w * 78 / 100;
         rowY = [h * 41 / 100, h * 63 / 100];
         Theme.clear(dc);
-        Theme.previewBadge(dc);
         Theme.text(dc, cx, h * 23 / 100, Gfx.FONT_XTINY, "Send to", Theme.MUTED);
         for (var i = 0; i < AGENTS.size(); i++) {
             var on = i == sel;

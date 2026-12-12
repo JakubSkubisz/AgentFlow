@@ -13,7 +13,9 @@
 | Cross-device isolation (404 on others' recordings) | `_own` |
 | Raw audio deleted after transcription (default) / on validation failure; `purge-stale` for abandoned uploads | `complete`, `cli purge-stale` |
 | Transcript text erased on the server once the phone acknowledges it; unacknowledged text erased after 24 h (`AGENTFLOW_TRANSCRIPT_RETENTION_HOURS`); metadata kept, audit row per erasure (ADR 0007) | `POST /v0/recordings/{id}/ack`, `purge_old_transcripts` |
-| Audit log of pairing, revocation, uploads, failures, diagnostics | `AuditLog` |
+| Agent tasks need scope `agent:ask` (granted per device); idempotent create; ≤4000-char prompts; 60 tasks/hour/device; prompt and answer erased on ack or after 24 h; audit rows carry sizes, never text (ADR 0008) | `api/tasks.py`, `cli grant` |
+| Claude credential on the server only: Console sign-in (`ant auth login`) or `ANTHROPIC_API_KEY` in `backend/.env`; never in watch or phone | `agents/claude.py` |
+| Audit log of pairing, revocation, uploads, failures, diagnostics, agent tasks | `AuditLog` |
 | API keys server-side only (`backend/.env`, gitignored); none in watch binaries | `.gitignore`, `Api.mc` |
 | Garmin developer key outside repo (`~/.garmin/`) | `.gitignore` |
 

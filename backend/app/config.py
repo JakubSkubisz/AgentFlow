@@ -22,6 +22,9 @@ class Limits:
     pairing_ttl_s: int = 300
     requests_per_minute_per_device: int = 120
     pairing_requests_per_minute_per_ip: int = 10
+    tasks_per_hour_per_device: int = 60       # agent requests (Phase 3), a cost guard
+    max_prompt_chars: int = 4000
+    agent_concurrency: int = 2
 
 
 @dataclass(frozen=True)
@@ -36,6 +39,11 @@ class Settings:
     token_ttl_days: int = 30
     # Transcripts the phone never acknowledged are erased after this long (ADR 0007).
     transcript_retention_hours: int = 24
+    # Agent provider for Ask (ADR 0008): "claude" or "mock". Claude reads its credential
+    # from an `ant auth login` sign-in or ANTHROPIC_API_KEY (never shipped to devices).
+    agent: str = "mock"
+    claude_model: str = "claude-opus-5-5"
+    claude_effort: str = "low"
     limits: Limits = field(default_factory=Limits)
 
     @classmethod
@@ -50,4 +58,7 @@ class Settings:
             keep_audio=_bool("AGENTFLOW_KEEP_AUDIO", False),
             token_ttl_days=int(os.environ.get("AGENTFLOW_TOKEN_TTL_DAYS", "30")),
             transcript_retention_hours=int(os.environ.get("AGENTFLOW_TRANSCRIPT_RETENTION_HOURS", "24")),
+            agent=os.environ.get("AGENTFLOW_AGENT", "claude"),
+            claude_model=os.environ.get("AGENTFLOW_CLAUDE_MODEL", "claude-opus-5-5"),
+            claude_effort=os.environ.get("AGENTFLOW_CLAUDE_EFFORT", "low"),
         )

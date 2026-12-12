@@ -18,6 +18,10 @@ Authenticated endpoints need `Authorization: Bearer <token>`.
 | `POST /v0/recordings/{id}/complete` | audio:upload | `{chunk_count, total_bytes?, client_duration_s?, client_meta?}` | → `{status, transcript, duration_s, …}`; 409 missing chunks, 422 invalid audio, 502 STT failure (retryable) |
 | `GET /v0/recordings/{id}` | audio:upload | — | status poll |
 | `POST /v0/recordings/{id}/ack` | audio:upload | — | client has stored the transcript → server erases the text, keeps metadata (ADR 0007); idempotent; 409 if not completed. Responses include `transcript_erased` |
+| `POST /v0/tasks` | agent:ask | `{agent:"claude", prompt, recording_id?}` + `Idempotency-Key` header | → task `{id, status, summary, answer, error, model, is_mock, erased}`; 413 prompt > 4000 chars, 429 over 60/hour (ADR 0008) |
+| `GET /v0/tasks/{id}` | agent:ask | — | status poll: queued → running → completed / failed / cancelled |
+| `POST /v0/tasks/{id}/cancel` | agent:ask | — | queued/running → cancelled; a late answer is dropped |
+| `POST /v0/tasks/{id}/ack` | agent:ask | — | client stored the answer → server erases prompt and answer; 409 if not finished |
 | `POST /v0/diagnostics/echo` | diagnostics | raw bytes (≤256 KB) | → `{received_bytes, sha256, …}` |
 | `POST /v0/diagnostics/echo-b64` | diagnostics | `{data}` | |
 | `POST /v0/diagnostics/report` | diagnostics | JSON object ≤32 KB | stored in audit log |

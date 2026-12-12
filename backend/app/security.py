@@ -23,7 +23,8 @@ from .models import AuditLog, Device, Token, utcnow
 
 SCOPE_AUDIO_UPLOAD = "audio:upload"
 SCOPE_DIAGNOSTICS = "diagnostics"
-DEFAULT_SCOPES = f"{SCOPE_AUDIO_UPLOAD} {SCOPE_DIAGNOSTICS}"
+SCOPE_AGENT_ASK = "agent:ask"
+DEFAULT_SCOPES = f"{SCOPE_AUDIO_UPLOAD} {SCOPE_DIAGNOSTICS} {SCOPE_AGENT_ASK}"
 
 
 def sha256_hex(data: bytes) -> str:

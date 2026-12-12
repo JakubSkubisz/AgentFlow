@@ -6,14 +6,20 @@ from typing import Optional
 
 from fastapi import FastAPI
 
-from .api import diagnostics, pairing, recordings
+from .agents import Agent, make_agent
+from .agents.runner import TaskRunner
+from .api import diagnostics, pairing, recordings, tasks
 from .config import Settings
 from .db import make_engine, make_sessionmaker
 from .security import RateLimiter
 from .transcription import Transcriber, make_transcriber
 
 
-def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transcriber] = None) -> FastAPI:
+def create_app(
+    settings: Optional[Settings] = None,
+    transcriber: Optional[Transcriber] = None,
+    agent: Optional[Agent] = None,
+) -> FastAPI:
     settings = settings or Settings.from_env()
     if settings.database_url.startswith("sqlite:///./"):
         settings.data_dir.mkdir(parents=True, exist_ok=True)
@@ -28,6 +34,10 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
     )
     app.state.device_limiter = RateLimiter(settings.limits.requests_per_minute_per_device)
     app.state.pairing_limiter = RateLimiter(settings.limits.pairing_requests_per_minute_per_ip)
+    app.state.task_runner = TaskRunner(
+        app.state.sessionmaker, agent or make_agent(settings), settings.limits.agent_concurrency
+    )
+    app.state.task_runner.recover()
 
     @app.get("/healthz")
     def healthz() -> dict:
@@ -36,4 +46,5 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
     app.include_router(pairing.router)
     app.include_router(recordings.router)
     app.include_router(diagnostics.router)
+    app.include_router(tasks.router)
     return app

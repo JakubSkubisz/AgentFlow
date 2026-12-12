@@ -91,6 +91,31 @@ class Recording(Base):
     completed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
 
 
+class Task(Base):
+    """One request to an agent (Phase 3, ADR 0008). Prompt and answer text are erased
+    once the phone acknowledges them, or after the retention window (ADR 0007)."""
+
+    __tablename__ = "tasks"
+    __table_args__ = (UniqueConstraint("device_id", "idempotency_key"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    device_id: Mapped[str] = mapped_column(ForeignKey("devices.id"), index=True)
+    idempotency_key: Mapped[str] = mapped_column(String(64))
+    agent: Mapped[str] = mapped_column(String(16))            # claude | claude_code
+    status: Mapped[str] = mapped_column(String(20), default="queued")
+    # queued | running | awaiting_approval | completed | failed | cancelled
+    prompt: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    answer: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)      # user-facing
+    provider: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    model: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    is_mock: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    started_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    finished_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    erased_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+
+
 class Chunk(Base):
     """Raw audio bytes. Rows are deleted once the recording is transcribed."""
 

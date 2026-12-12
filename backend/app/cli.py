@@ -4,7 +4,9 @@
   devices                 list devices
   revoke <device_id>      revoke a device and all its tokens
   purge-stale [minutes]   delete raw chunks of unfinished recordings (default 60)
-  purge-transcripts [h]   erase transcript text older than h hours (default: retention setting; 0 = all)
+  purge-transcripts [h]   erase transcript and task text older than h hours (default: retention setting; 0 = all)
+  grant <device_id> <scope>  add a scope to a device's active tokens (e.g. agent:ask)
+  tasks [n]               show the latest agent tasks (status and sizes only, never the text)
   recordings [n]          show the latest recordings (validation evidence)
   reports [n]             show the latest watch diagnostic reports
 """
@@ -19,7 +21,7 @@ from sqlalchemy import delete, select
 from .api.pairing import confirm_code
 from .config import Settings
 from .db import make_engine, make_sessionmaker
-from .models import AuditLog, Chunk, Device, Recording, utcnow
+from .models import AuditLog, Chunk, Device, Recording, Task, Token, utcnow
 from .security import audit, revoke_device
 
 
@@ -63,8 +65,37 @@ def main(argv: list) -> int:
     if cmd == "purge-transcripts":
         from .api.recordings import purge_old_transcripts
         hours = int(args[0]) if args else settings.transcript_retention_hours
+        from .api.tasks import purge_old_tasks
         n = purge_old_transcripts(db, hours)
-        print(f"erased transcript text of {n} recording(s)")
+        m = purge_old_tasks(db, hours)
+        print(f"erased transcript text of {n} recording(s) and the text of {m} task(s)")
+        return 0
+    if cmd == "grant" and len(args) == 2:
+        device_id, scope = args
+        if scope not in {"agent:ask"}:
+            print("error: only agent:ask can be granted")
+            return 1
+        now = utcnow()
+        toks = list(db.scalars(select(Token).where(
+            Token.device_id == device_id, Token.revoked_at.is_(None), Token.expires_at > now)))
+        changed = 0
+        for t in toks:
+            if scope not in t.scopes.split():
+                t.scopes = f"{t.scopes} {scope}".strip()
+                changed += 1
+        audit(db, "token.scope_granted", device_id=device_id, detail={"scope": scope, "tokens": changed})
+        db.commit()
+        print(f"granted {scope} on {changed} active token(s)" if toks else "no active tokens for that device")
+        return 0 if toks else 1
+    if cmd == "tasks":
+        n = int(args[0]) if args else 10
+        for t in db.scalars(select(Task).order_by(Task.created_at.desc()).limit(n)):
+            took = (t.finished_at - t.created_at).total_seconds() if t.finished_at else None
+            print(json.dumps({
+                "id": t.id, "device_id": t.device_id, "agent": t.agent, "status": t.status,
+                "model": t.model, "mock": t.is_mock, "error": t.error, "seconds": took,
+                "text_erased": t.erased_at is not None, "created_at": t.created_at.isoformat(),
+            }))
         return 0
     if cmd == "reports":
         n = int(args[0]) if args else 10

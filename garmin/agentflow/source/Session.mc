@@ -11,13 +11,15 @@ enum {
     S_RECORDING,
     S_PROCESSING,   // stopped, waiting for the transcript
     S_REVIEW,
-    S_ERROR
+    S_ERROR,
+    S_ASKING        // Ask Claude: waiting for the answer via the phone (Phase 3)
 }
 
 class Session {
     const START_TIMEOUT_MS = 6000;
     const RESULT_TIMEOUT_MS = 30000;
     const MAX_RECORD_MS = 31000;    // phone caps at 30 s and stops by itself
+    const ASK_TIMEOUT_MS = 100000;  // the phone gives up at 90 s and says so
 
     var state = S_IDLE;
     var transcript = "";
@@ -26,6 +28,7 @@ class Session {
     var stoppedAt = 0;
     var lastLatencyMs = -1;
     var waiting = 0;    // captures waiting on the phone for signal
+    var askStartedAt = 0;
     var mic = null;
 
     hidden var _timer = null;
@@ -78,9 +81,50 @@ class Session {
         Nav.saved("Saved", "In Thoughts on your phone");
     }
 
-    // Review → Ask → agent chosen.
+    // Review → Ask → agent chosen. Claude is real (Phase 3, ADR 0008): the phone sends
+    // the transcript and the answer comes back. Claude Code stays a preview until Phase 4.
     function ask(agentName) {
-        mic.choose("Claude Code".equals(agentName) ? "claudeCode" : "claude");
+        if ("Claude Code".equals(agentName)) {
+            mic.choose("claudeCode");
+            Nav.task(agentName, false);
+            return;
+        }
+        mic.choose("claude");
+        state = S_ASKING;
+        askStartedAt = System.getTimer();
+        _arm(ASK_TIMEOUT_MS, method(:onAskTimeout));
+        Nav.asking();
+    }
+
+    function cancelAsk() {
+        if (state != S_ASKING) { return; }
+        mic.cancelAsk();
+        discard();
+    }
+
+    function onAnswer(text) as Void {
+        if (state != S_ASKING) { return; }
+        _finishAsk(text, true);
+    }
+
+    function onAskError(text) as Void {
+        if (state != S_ASKING) { return; }
+        _finishAsk(text, false);
+    }
+
+    function onAskTimeout() as Void {
+        if (state == S_ASKING) { _finishAsk("No answer yet. Check Thoughts on your phone.", false); }
+    }
+
+    hidden function _finishAsk(text, ok) {
+        _disarm();
+        state = S_IDLE;
+        transcript = "";
+        Nav.answer(text, ok);
+    }
+
+    function askElapsedMs() {
+        return state == S_ASKING ? System.getTimer() - askStartedAt : 0;
     }
 
     // Review → Redo: drop this capture and record again.

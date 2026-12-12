@@ -54,6 +54,12 @@ final class Thought {
     /// Offline queue (UploadQueue): upload attempts so far and when to try next.
     var attempts: Int = 0
     var nextAttemptAt: Date? = nil
+    /// Ask Claude (Phase 3, ADR 0008): the server task, its state and any problem.
+    /// The answer itself goes in `result`.
+    var taskID: String? = nil
+    var askStateRaw: String? = nil      // asking | answered | failed | cancelled
+    var askError: String? = nil
+    var answerModel: String? = nil
 
     init(source: String, durationSeconds: Double) {
         id = UUID()
@@ -87,7 +93,7 @@ final class Thought {
         var s = "## \(createdAt.formatted(date: .abbreviated, time: .shortened))\n\n\(originalTranscript)\n"
         if let c = cleanedText, !c.isEmpty, c != originalTranscript { s += "\n*Cleaned:* \(c)\n" }
         s += "\n*\(source) · \(destination.label) · \(status.label)*\n"
-        if let r = result, !r.isEmpty { s += "\n**Result:** \(r)\n" }
+        if let r = result, !r.isEmpty { s += "\n**\(destination == .claude ? "Claude's answer" : "Result"):**\n\n\(r)\n" }
         return s
     }
 }

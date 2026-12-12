@@ -74,8 +74,16 @@ Done 2026-12-12 (verified on hardware):
 - Sync, if ever added: opt-in, ideally end-to-end encrypted.
 - **Still owed before others use the app:** a privacy notice saying the audio goes to OpenAI for transcription.
 
-Next build steps. Ask the user which to do; Claude recommended Phase 3:
-1. **Phase 3:** make Ask actually reach Claude (provider-independent adapter).
+**Phase 3, Ask Claude: built 2026-12-12 (ADR 0008), not yet tested on hardware.**
+- Server: `backend/app/agents/` (adapter, `ClaudeAgent` with `claude-opus-5-5` at effort low, `MockAgent`, task runner) and `backend/app/api/tasks.py`. Scope `agent:ask`, already granted to the iPhone.
+- Phone: `askClaude` in `Coordinator.swift` (create task, poll ≤90 s, store answer in `result`, ack). Thoughts shows "Claude's answer".
+- Watch: `AskViews.mc` ("Thinking" screen, answer screen). Claude Code is still a preview.
+- **Blocked on the user:** the server needs a Claude credential. Either the user runs `ant auth login` (Console sign-in; `ant` is installed by Homebrew), or puts `ANTHROPIC_API_KEY` in `backend/.env`. The user's claude.ai Pro/Max chat subscription can't serve API calls; Phase 4 will use the Mac's Claude Code login for Claude Code tasks.
+- **Then:** install the phone app and the watch app, restart the backend, and run a hardware test (Record → Ask → Claude). Log it as ASK-1 in TECHNICAL_VALIDATION.md.
+- `scripts/agentflow-admin.sh tasks` shows recent tasks (status and timing, never text).
+
+Next build steps after that:
+1. **Phase 4:** the Claude Code desktop bridge (Agent SDK, own sessions, approvals on the watch).
 2. **Phase 2:** transcript cleanup, with the original kept separately.
 3. **Live Activity** "Armed" badge on the lock screen: **on hold** (the user said 2026-12-12). Needs a widget extension target.
 

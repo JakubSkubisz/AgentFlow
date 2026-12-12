@@ -3,7 +3,9 @@
 //   watch -> phone: {"cmd" => "start" | "stop" | "cancel" | "ping", "t" => ms}
 //                   {"cmd" => "dest", "d" => "note" | "claude" | "claudeCode"}  (Review: Save / Ask)
 //                   {"cmd" => "redo"}  (Review: Redo, the phone drops the last thought)
+//                   {"cmd" => "askCancel"}  (Back while waiting for Claude)
 //   phone -> watch: {"type" => "state" | "transcript" | "error", "text" => String}
+//                   {"type" => "answer" | "askError", "text" => String}  (Ask Claude, Phase 3)
 // State texts the watch acts on: "recording", "transcribing", "queued" (no signal:
 // the capture waits on the phone), "waiting" (with "n" => captures waiting).
 using Toybox.Communications;
@@ -44,6 +46,10 @@ class PhoneMic {
         Communications.transmit({ "cmd" => "redo" }, null, new QuietListener());
     }
 
+    function cancelAsk() {
+        Communications.transmit({ "cmd" => "askCancel" }, null, new QuietListener());
+    }
+
     hidden function _send(cmd) {
         Communications.transmit({ "cmd" => cmd, "t" => System.getTimer() }, null, new PhoneMicListener(_session, cmd));
     }
@@ -65,6 +71,10 @@ class PhoneMic {
             if (n instanceof Lang.Number) { _session.onWaiting(n); }
         } else if ("transcript".equals(type)) {
             _session.onTranscript(text instanceof Lang.String ? text : "");
+        } else if ("answer".equals(type)) {
+            _session.onAnswer(text instanceof Lang.String ? text : "Answer ready on your phone");
+        } else if ("askError".equals(type)) {
+            _session.onAskError(text instanceof Lang.String ? text : "Claude couldn't answer.");
         } else if ("error".equals(type)) {
             _session.onMicError(text instanceof Lang.String ? text : "Phone error");
         }

@@ -71,6 +71,8 @@ struct ThoughtsView: View {
                 HStack(spacing: 6) {
                     Text(t.createdAt.formatted(date: .abbreviated, time: .shortened))
                     if t.destination != .note { Text("· \(t.destination.label)") }
+                    if t.askStateRaw == "asking" { Text("· Asking…").foregroundStyle(.orange) }
+                    if t.askStateRaw == "failed" { Text("· Not answered").foregroundStyle(.red) }
                     if t.status != .saved {
                         Text("· \(t.status.label)").foregroundStyle(t.status == .failed ? .red : .orange)
                         if t.status == .waiting, t.attempts > 0 { Text(t.attempts == 1 ? "(1 try)" : "(\(t.attempts) tries)") }
@@ -128,7 +130,18 @@ struct ThoughtDetailView: View {
                 Section("Cleaned up") { Text(c).textSelection(.enabled) }
             }
             if let r = thought.result, !r.isEmpty {
-                Section("Result") { Text(r).textSelection(.enabled) }
+                Section(thought.destination == .claude ? "Claude's answer" : "Result") {
+                    Text((try? AttributedString(markdown: r, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(r))
+                        .textSelection(.enabled)
+                    if thought.answerModel == "mock" {
+                        Text("Sample answer from the test server (mock).").font(.caption).foregroundStyle(.orange)
+                    }
+                }
+            } else if thought.askStateRaw == "asking" {
+                Section("Claude's answer") { Label("Asking Claude…", systemImage: "ellipsis.bubble") }
+            }
+            if let e = thought.askError, thought.askStateRaw == "failed" {
+                Section("Problem") { Text(e).foregroundStyle(.red) }
             }
             if let e = thought.errorMessage, !e.isEmpty, thought.status != .saved {
                 Section(thought.status == .waiting ? "Last try" : "Problem") {
@@ -148,6 +161,7 @@ struct ThoughtDetailView: View {
                 LabeledContent("Length", value: String(format: "%.1f s", thought.durationSeconds))
                 LabeledContent("Destination", value: thought.destination.label)
                 LabeledContent("Status", value: thought.status.label)
+                if let m = thought.answerModel { LabeledContent("Answered by", value: m) }
                 Toggle("Pinned", isOn: $thought.pinned)
             }
             Section {

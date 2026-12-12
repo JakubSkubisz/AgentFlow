@@ -100,7 +100,10 @@ def _maybe_purge(request: Request, db: Session) -> None:
     if last is not None and now - last < _PURGE_EVERY_S:
         return
     request.app.state.last_transcript_purge = now
-    purge_old_transcripts(db, request.app.state.settings.transcript_retention_hours)
+    hours = request.app.state.settings.transcript_retention_hours
+    purge_old_transcripts(db, hours)
+    from .tasks import purge_old_tasks   # same window for asked text and answers
+    purge_old_tasks(db, hours)
 
 
 def _own(db: Session, ctx: AuthContext, recording_id: str) -> Recording:

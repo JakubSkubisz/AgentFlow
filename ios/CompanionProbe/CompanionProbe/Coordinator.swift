@@ -200,6 +200,7 @@ final class Coordinator: ObservableObject {
         case "ping": append("watch: ping"); link.send(["type": "state", "text": "pong", "n": waitingCount])
         case "dest": setDestination(m["d"] as? String)
         case "redo": dropLastThought()
+        case "askCancel": cancelAsk()
         default: append("watch: unknown message")
         }
     }
@@ -227,12 +228,104 @@ final class Coordinator: ObservableObject {
         } catch { reportError("Mic: \(error.localizedDescription)") }
     }
 
-    /// Review on the watch: Save (note) or Ask (an agent). Sending is still a preview until Phase 3.
+    /// Review on the watch: Save (note) or Ask (an agent). Ask Claude is real (Phase 3);
+    /// Claude Code is still a preview on the watch until the desktop bridge (Phase 4).
     private func setDestination(_ raw: String?) {
         guard let t = lastThought, let raw, let d = Thought.Destination(rawValue: raw) else { return }
         t.destination = d
         try? thoughts.save()
         append("watch: \(d == .note ? "saved as a note" : "ask \(d.label)")")
+        if d == .claude { askClaude(t) }
+    }
+
+    // MARK: Ask Claude (Phase 3, ADR 0008)
+
+    private static let askDeadline: TimeInterval = 90
+    private var asking: (thought: Thought, taskID: String?)?
+    private var askCancelled = false
+
+    /// Sends the transcript, exactly as spoken, to Claude through the server, waits for the
+    /// answer (bounded), stores it in Thoughts and sends the short version to the watch.
+    private func askClaude(_ t: Thought) {
+        let prompt = t.originalTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard asking == nil else { askFailed(t, "Already asking. Wait for the answer.", log: "ask: busy"); return }
+        guard !prompt.isEmpty else { askFailed(t, "Nothing to ask.", log: "ask: empty transcript"); return }
+        asking = (t, nil)
+        askCancelled = false
+        t.askStateRaw = "asking"; t.askError = nil; t.result = nil
+        try? thoughts.save()
+        let key = "ask-\(t.id.uuidString.prefix(13))-\(Int(Date().timeIntervalSince1970))"
+        let started = Date()
+        Task {
+            do {
+                var task = try await backend.createTask(agent: "claude", prompt: prompt, key: key,
+                                                        recordingID: t.serverRecordingID)
+                asking?.taskID = task.id
+                t.taskID = task.id
+                try? thoughts.save()
+                append("ask: task \(task.id.prefix(8)) \(task.status)")
+                var misses = 0
+                while !task.finished {
+                    if askCancelled { await backend.cancelTask(task.id); return }
+                    if Date().timeIntervalSince(started) > Self.askDeadline {
+                        await backend.cancelTask(task.id)
+                        askFailed(t, "Claude took too long. Try again.", log: "ask: timed out")
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(task.status == "queued" ? 500 : 800))
+                    do { task = try await backend.getTask(task.id); misses = 0 }
+                    catch {   // brief network blips: keep polling, but not forever
+                        misses += 1
+                        if misses >= 5 { throw error }
+                    }
+                }
+                let secs = String(format: "%.1f", Date().timeIntervalSince(started))
+                switch task.status {
+                case "completed":
+                    t.result = task.answer
+                    t.answerModel = task.model
+                    t.askStateRaw = "answered"
+                    try? thoughts.save()
+                    append("ask: answered in \(secs) s (\(task.model ?? "?"))")
+                    link.send(["type": "answer", "text": String((task.summary ?? "Answer ready").prefix(120))])
+                    asking = nil
+                    await backend.ackTask(task.id)
+                case "cancelled":
+                    t.askStateRaw = "cancelled"; try? thoughts.save()
+                    asking = nil
+                    append("ask: cancelled")
+                default:
+                    askFailed(t, task.error ?? "Claude couldn't answer. Try again.", log: "ask: failed after \(secs) s")
+                    await backend.ackTask(task.id)
+                }
+            } catch {
+                if askCancelled { return }
+                let text: String
+                if let e = error as? APIError, e.status == 403 { text = "Ask isn't allowed for this phone yet." }
+                else if let e = error as? APIError, e.status == 429 { text = "Too many questions. Wait a bit." }
+                else { text = Self.watchMessage(for: error).replacingOccurrences(of: "Upload failed", with: "Couldn't ask") }
+                askFailed(t, text, log: "ask: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private func askFailed(_ t: Thought, _ text: String, log: String) {
+        t.askStateRaw = "failed"; t.askError = text
+        try? thoughts.save()
+        if asking?.thought === t { asking = nil }
+        append(log)
+        link.send(["type": "askError", "text": String(text.prefix(120))])
+    }
+
+    /// Watch pressed Back while waiting: stop waiting and cancel on the server.
+    private func cancelAsk() {
+        guard let a = asking else { return }
+        askCancelled = true
+        asking = nil
+        a.thought.askStateRaw = "cancelled"
+        try? thoughts.save()
+        append("watch: ask cancelled")
+        if let id = a.taskID { Task { await backend.cancelTask(id) } }
     }
 
     /// Review on the watch: Redo throws this capture away before recording again.
