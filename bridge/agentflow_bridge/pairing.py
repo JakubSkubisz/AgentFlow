@@ -26,13 +26,16 @@ def write_token(path: Path, token: str) -> None:
     os.chmod(path, 0o600)
 
 
-def pair(server: str, token_file: Path, out=print, sleep=time.sleep, client: httpx.Client | None = None) -> bool:
+def pair(server: str, token_file: Path, out=print, sleep=time.sleep, client: httpx.Client | None = None,
+         on_code=None) -> bool:
     c = client or httpx.Client(base_url=server, timeout=20)
     label = (socket.gethostname().split(".")[0] or "Mac")[:64]
     st = c.post("/v0/pairing/start", json={"device_label": label, "device_model": "bridge", "kind": "mac"})
     st.raise_for_status()
     s = st.json()
     out(f"\n  On your iPhone: AgentFlow → Setup → Devices → Add a watch or Mac\n  Enter this code:  {s['code']}\n")
+    if on_code is not None:
+        on_code(s["code"])      # the Mac installer shows it in a window
     deadline = time.monotonic() + s["expires_in_s"]
     while time.monotonic() < deadline:
         r = c.post("/v0/pairing/claim", json={"pairing_id": s["pairing_id"], "claim_secret": s["claim_secret"]})

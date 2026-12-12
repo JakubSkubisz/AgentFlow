@@ -251,3 +251,8 @@ scripts/agentflow-admin.sh purge-stale
 - Record each significant decision as an ADR. Update `docs/TECHNICAL_VALIDATION.md` and `docs/ROADMAP.md` as work completes.
 - The user is fine with commits and pushes to `main` as work completes. No PRs unless asked.
 - The user isn't a developer: give step-by-step physical instructions (which button, which file) and keep them short.
+
+
+## Mac helper installer (ADR 0016, 2026-12-12)
+- `scripts/build-mac-helper.sh <server>` builds `build/AgentFlow Helper Installer.app`. It replaces pair-mac.sh and run-bridge.sh for users.
+- Hardware test MH-1 pending: install on this Mac (keep the folders, pairing skipped), then Ask Claude Code from the watch, then Type on Mac (Accessibility).

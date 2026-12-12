@@ -288,3 +288,40 @@ def test_file_commands_that_acceptedits_would_skip_still_ask(cfg):
     ask = json.loads(a[a.index("--settings") + 1])["permissions"]["ask"]
     for rule in ["Bash(rm *)", "Bash(mv *)", "Bash(cp *)", "Bash(rmdir *)", "Bash(sed *)"]:
         assert rule in ask
+
+
+def test_installer_config_keeps_settings_and_refuses_home(tmp_path, monkeypatch):
+    import pytest
+    from agentflow_bridge import config, setup
+    a, b = tmp_path / "My App", tmp_path / "other" / "my-app"
+    a.mkdir(); b.mkdir(parents=True)
+    cfg = tmp_path / "bridge.toml"
+    cfg.write_text('server = "https://old.example"\nmax_budget_usd = 2.5\nmodel = "x"\n[projects]\nold = "%s"\n' % a)
+    names = setup.write_config(cfg, "https://new.example", [a, b, a], "/opt/claude")
+    assert list(names) == ["old", "my-app"]          # a kept its name; duplicates dropped
+    c = config.load(cfg)
+    assert c.server == "https://new.example" and c.max_budget_usd == 2.5 and c.model == "x"
+    assert c.claude_path == "/opt/claude" and set(c.projects) == {"old", "my-app"}
+    assert (tmp_path / "bridge.toml.bak").read_text().startswith('server = "https://old.example"')
+    assert list(setup.write_config(cfg, "https://new.example", [])) == ["old", "my-app"]   # keep folders
+    monkeypatch.setenv("HOME", str(tmp_path))
+    with pytest.raises(ValueError):
+        setup.write_config(cfg, "https://new.example", [tmp_path])
+    with pytest.raises(ValueError):
+        setup.write_config(cfg, "http://insecure.example", [a])
+
+
+def test_pair_reports_the_code_to_the_installer(tmp_path):
+    import httpx
+    from agentflow_bridge import pairing
+
+    def handler(req):
+        if req.url.path == "/v0/pairing/start":
+            return httpx.Response(200, json={"pairing_id": "p" * 32, "code": "654321",
+                                             "claim_secret": "s" * 20, "expires_in_s": 300})
+        return httpx.Response(200, json={"status": "paired", "token": "tok"})
+    seen = []
+    ok = pairing.pair("https://x", tmp_path / "t", out=lambda *_: None, sleep=lambda _: None,
+                      client=httpx.Client(base_url="https://x", transport=httpx.MockTransport(handler)),
+                      on_code=seen.append)
+    assert ok and seen == ["654321"]
