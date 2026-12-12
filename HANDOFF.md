@@ -55,7 +55,6 @@ Still owed by the user (armed mode endurance, ROADMAP ADR 0003 list):
 - 30–60 min locked: battery % before/after, then a watch recording.
 - A phone call, then a watch recording, then reopen the app (should re-arm).
 - Music playing while recording (optional).
-- Whether 2-short (ready) and 3-short (approval) buzzes are easy to tell apart.
 
 Next build steps, from the 2026-12-11 plan:
 1. **Thoughts library part 2:**
