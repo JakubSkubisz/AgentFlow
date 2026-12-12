@@ -29,7 +29,9 @@ def make_engine(url: str) -> Engine:
 
 # Additive columns for databases created before the column existed (no Alembic yet).
 _ADDED_COLUMNS = {
-    "recordings": {"transcript_erased_at": "DATETIME"},
+    "recordings": {"transcript_erased_at": "DATETIME",
+                   # Phase 2 (ADR 0011): cleanup kept apart from the original transcript.
+                   "cleaned_text": "TEXT", "cleanup_status": "VARCHAR(16)", "vocabulary": "JSON"},
     # Phase 4 (ADR 0009): Claude Code tasks run by the desktop bridge.
     "tasks": {"project": "VARCHAR(64)", "step": "VARCHAR(120)", "cost_usd": "FLOAT", "claimed_at": "DATETIME"},
 }

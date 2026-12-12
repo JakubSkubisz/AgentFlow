@@ -200,7 +200,7 @@ class ReviewView extends WatchUi.View {
         askX = cx;
         redoX = cx + btnW + gap;
         Theme.clear(dc);
-        Theme.text(dc, cx, h * 15 / 100, Gfx.FONT_XTINY, "You said", Theme.MUTED);
+        Theme.text(dc, cx, h * 15 / 100, Gfx.FONT_XTINY, Nav.session.transcriptCleaned ? "Cleaned up" : "You said", Theme.MUTED);
         Theme.wrapped(dc, cx, h * 40 / 100, w * 80 / 100, h * 36 / 100, Gfx.FONT_TINY, Nav.session.transcript, Theme.FG);
         Theme.pill(dc, saveX, btnY, btnW, BTN_H, Theme.GREEN, "Save", 0xEAF3DE);
         Theme.pill(dc, askX, btnY, btnW, BTN_H, Theme.PURPLE, "Ask", Theme.FG);

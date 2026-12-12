@@ -18,6 +18,7 @@ class Config:
     projects: dict[str, Path] = field(default_factory=dict)
     model: Optional[str] = None       # None: the user's own Claude Code default
     claude_path: Optional[str] = None # None: look on PATH and the usual install places
+    dictation: bool = True            # "Type on Mac" from the watch (Phase 2)
     max_budget_usd: float = 1.0
     max_turns: int = 40
     task_timeout_s: int = 900
@@ -47,6 +48,7 @@ def load(path: Path = DEFAULT_PATH) -> Config:
         projects=projects,
         model=raw.get("model"),
         claude_path=raw.get("claude_path"),
+        dictation=bool(raw.get("dictation", True)),
         max_budget_usd=float(raw.get("max_budget_usd", 1.0)),
         max_turns=int(raw.get("max_turns", 40)),
         task_timeout_s=int(raw.get("task_timeout_s", 900)),

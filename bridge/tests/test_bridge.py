@@ -198,3 +198,26 @@ def test_fmt():
     assert fmt.progress_step("Edit", {"file_path": "/a/b/app.py"}) == "Editing app.py"
     assert fmt.split_summary("Did it.\n\n**Summary: Fixed the bug**") == ("Fixed the bug", "Did it.")
     assert fmt.split_summary("Fixed it. More text.") == ("Fixed it", "Fixed it. More text.")
+
+
+@pytest.mark.parametrize("how,summary", [("typed", "Typed on your Mac"), ("copied", "Copied on Mac. Press ⌘V")])
+def test_dictate_types_at_cursor(cfg, how, summary):
+    got = []
+    async def typer(text):
+        got.append(text)
+        return how
+    s = FakeServer()
+    asyncio.run(TaskRun(cfg, s, {"id": "dict0001", "agent": "dictate", "prompt": "Hello there"}, typer=typer).run())
+    assert got == ["Hello there"] and s.finished["ok"] and s.finished["summary"] == summary
+
+
+def test_dictate_can_be_turned_off(cfg):
+    cfg.dictation = False
+    s = FakeServer()
+    asyncio.run(TaskRun(cfg, s, {"id": "dict0002", "agent": "dictate", "prompt": "x"}).run())
+    assert s.finished["error"] == "Typing on this Mac is turned off."
+
+
+def test_dictation_is_one_line():
+    from agentflow_bridge.dictate import one_line
+    assert one_line("rm -rf build\nls\n") == "rm -rf build ls"

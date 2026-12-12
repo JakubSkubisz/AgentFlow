@@ -12,6 +12,7 @@ from .api import bridge, diagnostics, pairing, recordings, tasks
 from .config import Settings
 from .db import make_engine, make_sessionmaker
 from .security import RateLimiter
+from .cleanup import Cleaner, make_cleaner
 from .transcription import Transcriber, make_transcriber
 
 
@@ -19,6 +20,7 @@ def create_app(
     settings: Optional[Settings] = None,
     transcriber: Optional[Transcriber] = None,
     agent: Optional[Agent] = None,
+    cleaner: Optional[Cleaner] = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     if settings.database_url.startswith("sqlite:///./"):
@@ -29,6 +31,8 @@ def create_app(
     app.state.settings = settings
     app.state.engine = engine
     app.state.sessionmaker = make_sessionmaker(engine)
+    app.state.cleaner = cleaner if cleaner is not None else make_cleaner(
+        settings.cleanup, settings.openai_api_key, settings.cleanup_model)
     app.state.transcriber = transcriber or make_transcriber(
         settings.transcriber, settings.openai_api_key, settings.whisper_model
     )

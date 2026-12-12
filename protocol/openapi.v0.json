@@ -1812,6 +1812,23 @@
               }
             ],
             "title": "Client Meta"
+          },
+          "vocabulary": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vocabulary"
           }
         },
         "type": "object",
@@ -1830,7 +1847,8 @@
             "type": "string",
             "enum": [
               "claude",
-              "claude_code"
+              "claude_code",
+              "dictate"
             ],
             "title": "Agent"
           },

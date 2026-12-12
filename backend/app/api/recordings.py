@@ -16,7 +16,7 @@ import binascii
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -27,7 +27,8 @@ from .. import audio
 from ..deps import get_auth, get_db
 from ..models import Chunk, Recording, utcnow
 from ..security import SCOPE_AUDIO_UPLOAD, AuthContext, audit, sha256_hex
-from ..transcription import TranscriptionError
+from .. import cleanup
+from ..transcription import TranscriptionError, vocabulary_prompt
 
 router = APIRouter(prefix="/v0/recordings", tags=["recordings"])
 
@@ -41,6 +42,8 @@ class CreateIn(BaseModel):
     sample_rate: int
     channels: int = Field(ge=1, le=2)
     client_meta: Optional[dict] = None
+    # Personal word list (Phase 2): spelling hints for transcription and cleanup.
+    vocabulary: Optional[list[Annotated[str, Field(min_length=1, max_length=40)]]] = Field(default=None, max_length=50)
 
 
 class CompleteIn(BaseModel):
@@ -60,7 +63,9 @@ def _view(rec: Recording) -> dict:
         "status": rec.status,
         "received_bytes": rec.received_bytes,
         "duration_s": rec.duration_s,
-        "transcript": rec.transcript_raw,
+        "transcript": rec.transcript_raw,          # original, exactly as transcribed
+        "cleaned": rec.cleaned_text,               # tidied copy, or null (ADR 0011)
+        "cleanup": rec.cleanup_status,
         "transcript_erased": rec.transcript_erased_at is not None,
         "error": rec.error,
     }
@@ -71,6 +76,8 @@ def erase_transcript(db: Session, rec: Recording, reason: str) -> None:
     if rec.transcript_erased_at is not None:
         return
     rec.transcript_raw = None
+    rec.cleaned_text = None
+    rec.vocabulary = None
     rec.transcript_erased_at = utcnow()
     audit(db, "recording.transcript_erased", device_id=rec.device_id,
           detail={"recording_id": rec.id, "reason": reason})
@@ -144,6 +151,7 @@ def create(
             sample_rate=body.sample_rate,
             channels=body.channels,
             client_meta=body.client_meta,
+            vocabulary=[" ".join(w.split()) for w in body.vocabulary or [] if w.strip()] or None,
         )
         db.add(existing)
         db.flush()
@@ -267,7 +275,8 @@ def complete(
             return _fail(db, rec, ctx, "too_long", 422)
 
         try:
-            tr = request.app.state.transcriber.transcribe(path, rec.container)
+            tr = request.app.state.transcriber.transcribe(
+                path, rec.container, prompt=vocabulary_prompt(rec.vocabulary or []))
         except TranscriptionError as exc:
             # Chunks are kept so /complete can be retried; purge-stale removes them later.
             rec.status, rec.error = "uploading", f"transcription_failed: {exc}"
@@ -276,6 +285,11 @@ def complete(
             raise HTTPException(status_code=502, detail="transcription_failed")
 
         rec.transcript_raw = tr.text
+        cl = cleanup.run(request.app.state.cleaner, tr.text, rec.vocabulary or [])
+        rec.cleaned_text, rec.cleanup_status = cl.text, cl.status
+        if cl.status != "unchanged" or cl.model:
+            audit(db, "recording.cleanup", device_id=ctx.device.id,
+                  detail={"recording_id": rec.id, "status": cl.status, "model": cl.model})
         rec.validation = {**rec.validation, "transcriber": tr.provider, "model": tr.model, "is_mock": tr.is_mock}
         rec.status, rec.error, rec.completed_at = "completed", None, utcnow()
 

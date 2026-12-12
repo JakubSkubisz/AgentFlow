@@ -33,3 +33,8 @@ Supported formats: `ogg/opus`, `wav/lpcm` (watch), `m4a/aac` (phone).
 - `GET /v0/tasks/{id}` adds `project`, `step` (latest progress line), `cost_usd`, and `approval {id, tool, title, detail, expires_in_s}` while Claude Code waits for permission.
 - `POST /v0/tasks/{id}/approvals/{aid}` `{"decision": "allow" | "deny"}` (scope `agent:ask`). Repeating the same answer is fine; a different answer, or one after expiry, returns 409.
 - Bridge only (scope `bridge:run`): `POST /v0/bridge/heartbeat`, `POST /v0/bridge/claim` (long-poll, 204 when idle), `GET /v0/bridge/tasks/{id}`, `POST /v0/bridge/tasks/{id}/progress`, `POST /v0/bridge/tasks/{id}/approvals`, `GET /v0/bridge/approvals/{aid}` (long-poll), `POST /v0/bridge/tasks/{id}/finish`.
+
+## Phase 2: cleanup, word list, Type on Mac (ADR 0011)
+- `POST /v0/recordings` accepts `vocabulary`: up to 50 strings of 1–40 characters, used as spelling hints and erased with the transcript.
+- Recording responses add `cleaned` (a tidied copy, or null) and `cleanup` (`cleaned` | `unchanged` | `rejected` | `failed`). `transcript` is always the original.
+- `POST /v0/tasks` accepts `"agent": "dictate"`: the user's bridge pastes the text at the Mac's cursor. Returns 503 `mac_offline` if no bridge is connected.

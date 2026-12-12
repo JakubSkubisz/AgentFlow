@@ -33,7 +33,7 @@ class AskingView extends WatchUi.View {
         var s = Nav.session;
         var code = "Claude Code".equals(s.askAgent);
         Theme.text(dc, cx, h * 28 / 100, Gfx.FONT_XTINY, s.askAgent, Theme.MUTED);
-        Theme.text(dc, cx, h * 40 / 100, Gfx.FONT_MEDIUM, code ? "Working" : "Thinking", Theme.FG);
+        Theme.text(dc, cx, h * 40 / 100, Gfx.FONT_MEDIUM, code ? "Working" : "Mac".equals(s.askAgent) ? "Sending" : "Thinking", Theme.FG);
         // Three dots that light up in turn.
         var r = w * 18 / 1000 + 2;
         var gap = r * 4;
@@ -79,7 +79,7 @@ class AnswerView extends WatchUi.View {
             Theme.cross(dc, cx, h * 19 / 100, w * 6 / 100, Theme.MUTED);
         }
         Theme.wrapped(dc, cx, h * 46 / 100, w * 80 / 100, h * 40 / 100, Gfx.FONT_SMALL, text, Theme.FG);
-        Theme.text(dc, cx, h * 74 / 100, Gfx.FONT_XTINY, ok ? "Full report in Thoughts" : "Saved in Thoughts", Theme.MUTED);
+        Theme.text(dc, cx, h * 74 / 100, Gfx.FONT_XTINY, ok && !"Mac".equals(Nav.session.askAgent) ? "Full report in Thoughts" : "Saved in Thoughts", Theme.MUTED);
         Theme.text(dc, cx, h * 85 / 100, Gfx.FONT_XTINY, "Start for home", Theme.MUTED);
     }
 }

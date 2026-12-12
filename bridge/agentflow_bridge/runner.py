@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-from . import claude_cli, fmt, hook
+from . import claude_cli, dictate, fmt, hook
 from .config import Config
 
 log = logging.getLogger("agentflow.bridge")
@@ -55,7 +55,8 @@ LINE_LIMIT = 16 * 1024 * 1024
 
 
 class TaskRun:
-    def __init__(self, cfg: Config, server, task: dict[str, Any], claude: Optional[Path] = None):
+    def __init__(self, cfg: Config, server, task: dict[str, Any], claude: Optional[Path] = None,
+                 typer=dictate.type_at_cursor):
         self.cfg, self.server, self.task = cfg, server, task
         self.tid: str = task["id"]
         self.claude = claude
@@ -66,6 +67,7 @@ class TaskRun:
         self._ask_lock = asyncio.Lock()   # one prompt on the watch at a time
         self._proc: Optional[asyncio.subprocess.Process] = None
         self.ask = task.get("agent") == "claude"     # Ask Claude, not a Claude Code task
+        self._typer = typer
 
     # -- permission prompts (from hook.py) --------------------------------------------
 
@@ -190,7 +192,27 @@ class TaskRun:
         await proc.wait()
         return result, await err_task
 
+    async def dictate(self) -> None:
+        """Type on Mac: no Claude involved."""
+        if not self.cfg.dictation:
+            await self.server.finish(self.tid, ok=False, error="Typing on this Mac is turned off.")
+            return
+        how = await self._typer(self.task["prompt"])
+        log.info("task %s: dictation %s", self.tid[:8], how)
+        if how == "typed":
+            await self.server.finish(self.tid, ok=True, summary="Typed on your Mac",
+                                     answer="Typed at the cursor on your Mac.")
+        elif how == "copied":
+            await self.server.finish(self.tid, ok=True, summary="Copied on Mac. Press ⌘V",
+                                     answer="Copied to the Mac's clipboard. Allow Accessibility for the bridge "
+                                            "(System Settings → Privacy & Security → Accessibility) to type automatically.")
+        else:
+            await self.server.finish(self.tid, ok=False, error="Couldn't type on the Mac.")
+
     async def run(self) -> None:
+        if self.task.get("agent") == "dictate":
+            await self.dictate()
+            return
         tmp = tempfile.mkdtemp(prefix="af-")          # mode 0700: only this user
         cwd = Path(tmp) if self.ask else self.cfg.projects.get(self.task.get("project") or "")
         if cwd is None:

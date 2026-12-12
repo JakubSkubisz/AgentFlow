@@ -9,13 +9,13 @@ using Toybox.WatchUi;
 // ---------- 5 Agent selection ----------
 
 class AgentView extends WatchUi.View {
-    const AGENTS = ["Claude", "Claude Code"];
-    const SUBS = ["Answers on your phone", "On your Mac"];
+    const AGENTS = ["Claude", "Claude Code", "Type on Mac"];
+    const SUBS = ["Answers on your phone", "On your Mac", "At your Mac's cursor"];
     var sel = 0;
     var cx = 0;
-    var rowY = [0, 0];
+    var rowY = [0, 0, 0];
     var rowW = 0;
-    const ROW_H = 78;
+    const ROW_H = 64;
 
     function initialize() { View.initialize(); }
 
@@ -23,18 +23,18 @@ class AgentView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         cx = w / 2;
-        rowW = w * 78 / 100;
-        rowY = [h * 41 / 100, h * 63 / 100];
+        rowW = w * 74 / 100;
+        rowY = [h * 37 / 100, h * 54 / 100, h * 71 / 100];
         Theme.clear(dc);
-        Theme.text(dc, cx, h * 23 / 100, Gfx.FONT_XTINY, "Send to", Theme.MUTED);
+        Theme.text(dc, cx, h * 21 / 100, Gfx.FONT_XTINY, "Send to", Theme.MUTED);
         for (var i = 0; i < AGENTS.size(); i++) {
             var on = i == sel;
             dc.setColor(on ? Theme.PURPLE : Theme.SURFACE, on ? Theme.PURPLE : Theme.SURFACE);
             dc.fillRoundedRectangle(cx - rowW / 2, rowY[i] - ROW_H / 2, rowW, ROW_H, 16);
-            Theme.text(dc, cx, rowY[i] - 14, Gfx.FONT_TINY, AGENTS[i], on ? 0xEEEDFE : Theme.FG);
-            Theme.text(dc, cx, rowY[i] + 17, Gfx.FONT_XTINY, SUBS[i], on ? 0xCECBF6 : Theme.MUTED);
+            Theme.text(dc, cx, rowY[i] - 11, Gfx.FONT_TINY, AGENTS[i], on ? 0xEEEDFE : Theme.FG);
+            Theme.text(dc, cx, rowY[i] + 15, Gfx.FONT_XTINY, SUBS[i], on ? 0xCECBF6 : Theme.MUTED);
         }
-        Theme.text(dc, cx, h * 83 / 100, Gfx.FONT_XTINY, "Start to choose", Theme.MUTED);
+        Theme.text(dc, cx, h * 86 / 100, Gfx.FONT_XTINY, "Start to choose", Theme.MUTED);
     }
 }
 

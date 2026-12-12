@@ -23,13 +23,14 @@ final class Thought {
 
     /// Where the capture went. Phase 3 adds real sending; until then everything is a note.
     enum Destination: String, Codable, CaseIterable {
-        case note, claude, claudeCode
+        case note, claude, claudeCode, mac   // mac: typed at the Mac's cursor (Phase 2)
 
         var label: String {
             switch self {
             case .note: return "Note"
             case .claude: return "Claude"
             case .claudeCode: return "Claude Code"
+            case .mac: return "Mac"
             }
         }
     }

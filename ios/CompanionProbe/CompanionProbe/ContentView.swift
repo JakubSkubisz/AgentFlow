@@ -29,6 +29,15 @@ struct ContentView: View {
                                        : c.claudeAccess == .plan ? "Claude plan (Mac)" : "Not set")
                     }
                 }
+                Section {
+                    NavigationLink {
+                        WordListView()
+                    } label: {
+                        LabeledContent("Word list", value: WordList.current.isEmpty ? "Empty" : "\(WordList.current.count) words")
+                    }
+                } footer: {
+                    Text("Names and terms you use, so they're spelled right when you speak.")
+                }
                 Section("Watch") {
                     Text(c.watchStatus)
                     Button("Select watch in Garmin Connect") { c.selectWatch() }

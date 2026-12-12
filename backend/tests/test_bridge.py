@@ -164,3 +164,17 @@ def test_server_claude_tasks_not_claimable(settings, transcriber):
     r = client.post("/v0/tasks", json={"agent": "claude", "prompt": "hi"}, headers={**auth, "Idempotency-Key": "ask-key-0003"})
     assert r.status_code == 200
     assert client.post("/v0/bridge/claim", headers=b).status_code == 204
+
+
+def test_dictate_goes_to_the_mac(settings, transcriber):
+    """Phase 2 (ADR 0011): Type on Mac is handled by the bridge in every mode."""
+    app, client, auth, b = fast_app(settings, transcriber)
+    send = lambda key: client.post("/v0/tasks", json={"agent": "dictate", "prompt": "Hello there"},
+                                   headers={**auth, "Idempotency-Key": key})
+    assert send("dict-key-0001").status_code == 503
+    beat(client, b)
+    tid = send("dict-key-0002").json()["id"]
+    assert client.post("/v0/bridge/claim", headers=b).json() == {
+        "id": tid, "agent": "dictate", "prompt": "Hello there", "project": None}
+    client.post(f"/v0/bridge/tasks/{tid}/finish", headers=b, json={"ok": True, "summary": "Typed on your Mac"})
+    assert client.get(f"/v0/tasks/{tid}", headers=auth).json()["summary"] == "Typed on your Mac"

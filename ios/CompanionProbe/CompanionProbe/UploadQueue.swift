@@ -162,7 +162,8 @@ final class UploadQueue {
             if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 context.delete(t)   // nothing was said: don't clutter the library
             } else {
-                t.originalTranscript = text
+                t.originalTranscript = text          // exactly as transcribed, never changed
+                t.cleanedText = r.cleaned            // tidied copy, if the cleanup passed its check
                 t.status = .saved
                 t.errorMessage = nil
             }
@@ -170,7 +171,7 @@ final class UploadQueue {
             onWaitingChanged?(waitingCount)
             let rid = r.id, backend = backend
             Task { await backend.ack(rid) }   // stored here, so the server forgets the words
-            return .transcript(text)
+            return .transcript(t.displayText.isEmpty ? text : t.displayText)
         } catch {
             let message = Coordinator.watchMessage(for: error)
             if Self.isRetryable(error) && t.attempts < Self.maxAttempts {

@@ -246,6 +246,7 @@ final class Coordinator: ObservableObject {
         append("watch: \(d == .note ? "saved as a note" : "ask \(d.label)")")
         if d == .claude { askAgent(t, agent: "claude") }
         if d == .claudeCode { askAgent(t, agent: "claude_code") }
+        if d == .mac { askAgent(t, agent: "dictate") }
     }
 
     // MARK: Ask Claude / Claude Code (Phase 3, ADR 0008; Phase 4, ADR 0009)
@@ -260,12 +261,14 @@ final class Coordinator: ObservableObject {
     /// answer to the watch (short) and to Thoughts (full). Every wait is bounded.
     private func askAgent(_ t: Thought, agent: String) {
         let code = agent == "claude_code"
-        let name = code ? "Claude Code" : "Claude"
-        let deadline: TimeInterval = code ? 20 * 60 : 90
-        let prompt = t.originalTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = code ? "Claude Code" : agent == "dictate" ? "Your Mac" : "Claude"
+        let deadline: TimeInterval = code ? 20 * 60 : agent == "dictate" ? 45 : 90
+        // The cleaned text when there is one: the user saw it on the watch before choosing Ask
+        // (ADR 0011). The original stays in Thoughts.
+        let prompt = t.displayText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard asking == nil else { askFailed(t, "Already asking. Wait for the answer.", log: "ask: busy"); return }
         guard !prompt.isEmpty else { askFailed(t, "Nothing to ask.", log: "ask: empty transcript"); return }
-        if !code {
+        if agent == "claude" {
             switch claudeAccess {
             case nil:
                 askFailed(t, "Choose how to use Claude in the phone's Setup.", log: "ask: claude access not set"); return
@@ -459,7 +462,8 @@ final class Coordinator: ObservableObject {
                 let ms = Int(Date().timeIntervalSince(stopRequestedAt ?? Date()) * 1000)
                 append("stop→transcript \(ms) ms")
                 // Keep watch messages small; the SDK asks for minimal message sizes.
-                link.send(["type": "transcript", "text": String(text.prefix(400))]) { [weak self] res in
+                let tidied = (lastThought?.cleanedText).map { !$0.isEmpty } ?? false
+                link.send(["type": "transcript", "text": String(text.prefix(400)), "cleaned": tidied ? 1 : 0]) { [weak self] res in
                     Task { @MainActor in self?.append("sent to watch: \(res)") }
                 }
             case .queued:

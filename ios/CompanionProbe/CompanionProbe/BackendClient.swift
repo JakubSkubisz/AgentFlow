@@ -45,6 +45,9 @@ final class BackendClient {
         let id: String; let status: String; let transcript: String?; let duration_s: Double?
         /// The server already forgot the text (ADR 0007).
         let transcript_erased: Bool?
+        /// Phase 2 (ADR 0011): tidied copy, kept apart from `transcript` (the original).
+        let cleaned: String?
+        let cleanup: String?
     }
 
     /// `idempotencyKey` must stay the same across retries of one capture: the server then
@@ -52,9 +55,13 @@ final class BackendClient {
     /// finished comes straight back with its transcript.
     func uploadAndTranscribe(_ audio: Data, clientDuration: TimeInterval,
                              idempotencyKey: String = UUID().uuidString) async throws -> Recording {
-        let rec: Recording = try await json("POST", "/v0/recordings", body: [
+        var create: [String: Any] = [
             "source": "phone", "container": "m4a", "codec": "aac", "sample_rate": 16000, "channels": 1,
-        ], extraHeaders: ["Idempotency-Key": idempotencyKey])
+        ]
+        let words = WordList.current
+        if !words.isEmpty { create["vocabulary"] = words }
+        let rec: Recording = try await json("POST", "/v0/recordings", body: create,
+                                            extraHeaders: ["Idempotency-Key": idempotencyKey])
         if rec.status == "completed" {
             // Finished earlier but its text was already erased (the phone acknowledged it, or
             // 24 h passed): upload the clip again as a new recording rather than return nothing.

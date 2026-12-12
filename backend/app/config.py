@@ -47,6 +47,9 @@ class Settings:
     # own Claude credential (developer testing only, ADR 0008); "mock" = tests.
     agent: str = "mock"
     claude_model: str = "claude-opus-5-5"
+    # Transcript cleanup (Phase 2, ADR 0011): "openai" (server key), "mock" or "off".
+    cleanup: str = "off"
+    cleanup_model: str = "gpt-6-luna"
     claude_effort: str = "low"
     limits: Limits = field(default_factory=Limits)
 
@@ -64,5 +67,7 @@ class Settings:
             transcript_retention_hours=int(os.environ.get("AGENTFLOW_TRANSCRIPT_RETENTION_HOURS", "24")),
             agent=os.environ.get("AGENTFLOW_AGENT", "bridge"),
             claude_model=os.environ.get("AGENTFLOW_CLAUDE_MODEL", "claude-opus-5-5"),
+            cleanup=os.environ.get("AGENTFLOW_CLEANUP", "openai"),
+            cleanup_model=os.environ.get("AGENTFLOW_CLEANUP_MODEL", "gpt-6-luna"),
             claude_effort=os.environ.get("AGENTFLOW_CLAUDE_EFFORT", "low"),
         )

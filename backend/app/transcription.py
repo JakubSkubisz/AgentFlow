@@ -28,7 +28,13 @@ class TranscriptionError(RuntimeError):
 
 
 class Transcriber(Protocol):
-    def transcribe(self, path: Path, container: str) -> TranscriptionResult: ...
+    def transcribe(self, path: Path, container: str, prompt: Optional[str] = None) -> TranscriptionResult: ...
+
+
+def vocabulary_prompt(words: list[str]) -> Optional[str]:
+    """Spelling hints for names and terms (OpenAI: "Use a prompt to improve recognition of
+    names, acronyms ... or recording-specific vocabulary")."""
+    return ("Vocabulary: " + ", ".join(words))[:600] if words else None
 
 
 class MockTranscriber:
@@ -36,8 +42,9 @@ class MockTranscriber:
         self.text = text
         self.calls = 0
 
-    def transcribe(self, path: Path, container: str) -> TranscriptionResult:
+    def transcribe(self, path: Path, container: str, prompt: Optional[str] = None) -> TranscriptionResult:
         self.calls += 1
+        self.last_prompt = prompt
         return TranscriptionResult(text=self.text, provider="mock", model="mock", is_mock=True)
 
 
@@ -53,14 +60,17 @@ class WhisperTranscriber:
         self.model = model
         self.timeout_s = timeout_s
 
-    def transcribe(self, path: Path, container: str) -> TranscriptionResult:
+    def transcribe(self, path: Path, container: str, prompt: Optional[str] = None) -> TranscriptionResult:
+        data = {"model": self.model, "response_format": "json"}
+        if prompt:
+            data["prompt"] = prompt
         with path.open("rb") as fh:
             files = {"file": (f"audio.{container}", fh, MIME.get(container, "application/octet-stream"))}
             try:
                 resp = httpx.post(
                     self.URL,
                     headers={"Authorization": f"Bearer {self.api_key}"},
-                    data={"model": self.model, "response_format": "json"},
+                    data=data,
                     files=files,
                     timeout=self.timeout_s,
                 )

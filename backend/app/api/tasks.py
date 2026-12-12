@@ -28,7 +28,7 @@ router = APIRouter(prefix="/v0/tasks", tags=["tasks"])
 
 
 class CreateIn(BaseModel):
-    agent: Literal["claude", "claude_code"]
+    agent: Literal["claude", "claude_code", "dictate"]
     prompt: str = Field(min_length=1, max_length=20000)
     recording_id: Optional[str] = Field(default=None, max_length=32)
     project: Optional[str] = Field(default=None, max_length=64)   # claude_code: a name on the Mac's allowlist
@@ -129,7 +129,8 @@ def create(
         raise HTTPException(status_code=429, detail="task_rate_limited")
 
     project = None
-    via_bridge = body.agent == "claude_code" or settings.agent == "bridge"
+    # dictate (Phase 2, ADR 0011): typed at the cursor on the user's Mac by the bridge.
+    via_bridge = body.agent in ("claude_code", "dictate") or settings.agent == "bridge"
     if via_bridge:
         bridge = request.app.state.bridge
         if not bridge.online(settings.limits.bridge_offline_after_s):

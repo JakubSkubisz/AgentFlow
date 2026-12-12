@@ -91,6 +91,7 @@ Done 2026-12-12 (verified on hardware):
 - `scripts/agentflow-admin.sh tasks` shows recent tasks (status and timing, never text).
 
 Next build steps after that:
+0. **Phase 2 built (ADR 0011):** OpenAI cleanup (`gpt-6-luna`) kept apart from the original with an intent guard; watch Review shows "Cleaned up"; Setup → Word list; watch "Type on Mac" (bridge pastes at the cursor; needs Accessibility for the app running the bridge, else it copies). Hardware tests P2-1/P2-2 pending. OpenAI retires `gpt-4o-mini-transcribe` on 2027-02-26: move to `gpt-transcribe` before then.
 0. **Ask Claude on the user's own Claude (ADR 0010):** onboarding on the phone chooses Claude plan (through the Mac) or API key (phone-direct, Keychain). Server default `AGENTFLOW_AGENT=bridge` never calls Claude. ASK-2 (plan) verified on hardware 2026-12-12; ASK-3 (API key) pending.
 1. **Transcription stays on the developer's OpenAI key** (user decision 2026-12-12: cheap, ~$0.0015 per recording). Claude costs are all on each user's own account.
 3. **Live Activity** "Armed" badge on the lock screen: **on hold** (the user said 2026-12-12). Needs a widget extension target.

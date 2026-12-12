@@ -122,15 +122,15 @@ struct ThoughtDetailView: View {
 
     var body: some View {
         Form {
-            Section("You said") {
-                Text(thought.originalTranscript.isEmpty ? "—" : thought.originalTranscript)
-                    .textSelection(.enabled)
-            }
             if let c = thought.cleanedText, !c.isEmpty {
                 Section("Cleaned up") { Text(c).textSelection(.enabled) }
             }
+            Section(thought.cleanedText?.isEmpty == false ? "Exactly as you said it" : "You said") {
+                Text(thought.originalTranscript.isEmpty ? "—" : thought.originalTranscript)
+                    .textSelection(.enabled)
+            }
             if let r = thought.result, !r.isEmpty {
-                Section(thought.destination == .claude ? "Claude's answer" : thought.destination == .claudeCode ? "Claude Code's report" : "Result") {
+                Section(thought.destination == .claude ? "Claude's answer" : thought.destination == .claudeCode ? "Claude Code's report" : thought.destination == .mac ? "On your Mac" : "Result") {
                     Text((try? AttributedString(markdown: r, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(r))
                         .textSelection(.enabled)
                     if thought.answerModel == "mock" {

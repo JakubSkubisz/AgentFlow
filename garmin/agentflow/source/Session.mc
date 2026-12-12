@@ -25,6 +25,7 @@ class Session {
 
     var state = S_IDLE;
     var transcript = "";
+    var transcriptCleaned = false;   // Phase 2: shown text is the tidied copy (original in Thoughts)
     var error = "";
     var recordStartedAt = 0;
     var stoppedAt = 0;
@@ -92,9 +93,10 @@ class Session {
     // the transcript and the answer comes back. Claude Code stays a preview until Phase 4.
     function ask(agentName) {
         var code = "Claude Code".equals(agentName);
-        mic.choose(code ? "claudeCode" : "claude");
-        askAgent = agentName;
-        askStep = code ? "Starting on your Mac" : "";
+        var mac = "Type on Mac".equals(agentName);    // Phase 2: dictate at the Mac's cursor
+        mic.choose(code ? "claudeCode" : mac ? "mac" : "claude");
+        askAgent = mac ? "Mac" : agentName;
+        askStep = code ? "Starting on your Mac" : mac ? "Typing at your cursor" : "";
         state = S_ASKING;
         askStartedAt = System.getTimer();
         _arm(code ? CODE_TIMEOUT_MS : ASK_TIMEOUT_MS, method(:onAskTimeout));

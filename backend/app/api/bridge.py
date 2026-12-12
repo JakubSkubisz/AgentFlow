@@ -81,7 +81,7 @@ def _bridge(ctx: AuthContext) -> AuthContext:
 def _task(db: Session, task_id: str) -> Task:
     t = db.get(Task, task_id)
     # The bridge only sees Claude Code tasks and the Ask Claude tasks it claimed itself.
-    if t is None or not (t.agent == "claude_code" or t.claimed_at is not None):
+    if t is None or not (t.agent in ("claude_code", "dictate") or t.claimed_at is not None):
         raise HTTPException(status_code=404, detail="not_found")
     return t
 
@@ -107,7 +107,7 @@ def claim(request: Request, ctx: AuthContext = Depends(get_auth)):
     while True:
         bridge.beat(bridge.projects)   # a waiting bridge is online
         with sm() as db:
-            agents = ["claude_code", "claude"] if request.app.state.settings.agent == "bridge" else ["claude_code"]
+            agents = ["claude_code", "dictate"] + (["claude"] if request.app.state.settings.agent == "bridge" else [])
             t = db.scalar(select(Task).where(Task.agent.in_(agents), Task.status == TaskState.QUEUED.value)
                           .order_by(Task.created_at).limit(1))
             if t is not None:
