@@ -75,6 +75,7 @@
   - Never offered for risky commands (422 `always_not_offered`).
   - These are rules the user sets on purpose, through Claude Code's own permission system. Nothing
     approves prompts automatically, and no permission prompt is bypassed.
+- **File commands always ask** (found in P5-3 on hardware): `acceptEdits` auto-approves `rm`, `rmdir`, `mv`, `cp`, `mkdir`, `touch` and `sed` inside the folder (Claude Code docs, permission modes), so the first watch test deleted `hello.py` with no prompt. The bridge now adds `permissions.ask` rules (rm, rmdir, mv, cp, sed, find -delete/-exec, xargs); Claude Code evaluates ask before allow. Checked live on the Mac: `rm` reached the PermissionRequest hook (test hook denied it; file kept). Read-only commands (`ls`, `cat`, `git status`…) still run without asking, so Always is offered only for commands Claude Code actually asks about.
 - **Approval expiry** stays at 120 s, ending in a denial (ADR 0009), now on every account.
 
 ## Consequences

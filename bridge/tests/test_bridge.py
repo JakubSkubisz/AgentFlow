@@ -279,3 +279,12 @@ def test_old_token_is_rotated(tmp_path):
     asyncio.run(pairing.rotate_if_old(s, f, logging.getLogger("t")))
     assert f.read_text() == "new\n" and s.token == "new"
     asyncio.run(pairing.rotate_if_old(s, f, logging.getLogger("t")))   # fresh now: no second rotation
+
+
+def test_file_commands_that_acceptedits_would_skip_still_ask(cfg):
+    """acceptEdits auto-approves rm/mv/cp/... in the folder; ask rules route them to the watch."""
+    t = TaskRun(cfg, FakeServer(), {"id": "t7", "prompt": "x", "project": "sandbox"})
+    a = t.args("/tmp/s")
+    ask = json.loads(a[a.index("--settings") + 1])["permissions"]["ask"]
+    for rule in ["Bash(rm *)", "Bash(mv *)", "Bash(cp *)", "Bash(rmdir *)", "Bash(sed *)"]:
+        assert rule in ask

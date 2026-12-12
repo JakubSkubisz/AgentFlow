@@ -49,6 +49,12 @@ ASK_TIMEOUT_S = 120
 TOOLS = "Read,Edit,Write,Glob,Grep,Bash"
 # Never allowed, whatever the user taps (deny rules come before every other check).
 DENY_RULES = ["Bash(sudo *)", "Bash(git push *)", "Bash(rm -rf /*)", "Bash(curl * | sh*)"]
+# acceptEdits also auto-approves rm, rmdir, mv, cp, mkdir, touch and sed inside the folder
+# (Claude Code docs, permission modes). These "ask" rules send the ones that delete, move or
+# overwrite back through the PermissionRequest hook to the watch (Phase 5, ADR 0012).
+# Claude Code checks ask rules before allow rules, so an Always rule can't skip them.
+ASK_RULES = ["Bash(rm *)", "Bash(rmdir *)", "Bash(mv *)", "Bash(cp *)", "Bash(sed *)",
+             "Bash(find *-delete*)", "Bash(find *-exec*)", "Bash(xargs *)"]
 HOOK_TIMEOUT_S = 300
 STEP_EVERY_S = 2.0
 LINE_LIMIT = 16 * 1024 * 1024
@@ -132,7 +138,7 @@ class TaskRun:
         settings = {
             # allow: exact commands the user chose "Always allow" for in this folder (Phase 5).
             # Claude Code applies deny rules before allow rules, so DENY_RULES still win.
-            "permissions": {"deny": DENY_RULES, "allow": self.allow_rules()},
+            "permissions": {"deny": DENY_RULES, "ask": ASK_RULES, "allow": self.allow_rules()},
             "hooks": {"PermissionRequest": [{"matcher": "*", "hooks": [
                 {"type": "command", "command": hook_cmd, "timeout": HOOK_TIMEOUT_S}]}]},
         }
