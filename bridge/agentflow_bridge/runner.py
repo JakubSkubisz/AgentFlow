@@ -158,6 +158,9 @@ class TaskRun:
             kind = ev.get("type")
             if kind == "system" and ev.get("subtype") == "init":
                 self.model = ev.get("model") or self.model
+                src = ev.get("apiKeySource")
+                log.info("task %s: Claude Code started, model %s, billed to %s", self.tid[:8], self.model,
+                         "the signed-in Claude plan" if src in (None, "none") else f"API key ({src})")
             elif kind == "assistant":
                 for b in (ev.get("message") or {}).get("content") or []:
                     if isinstance(b, dict) and b.get("type") == "tool_use":
