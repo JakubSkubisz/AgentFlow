@@ -1,7 +1,7 @@
 # HANDOFF — AgentFlow (for the next session)
 
 Read this file and `CLAUDE.md` first. `CLAUDE.md` has the standing rules; this file has the
-current state and the next tasks. Last updated: 2026-12-11 (evening, user's local time).
+current state and the next tasks. Last updated: 2026-12-12 (end of session, user's local time).
 
 - Repo: https://github.com/JakubSkubisz/AgentFlow (private), branch `main`
 - Local path: `/Users/skubi/AgentFlow`
@@ -74,10 +74,20 @@ Done 2026-12-12 (verified on hardware):
 - Sync, if ever added: opt-in, ideally end-to-end encrypted.
 - **Still owed before others use the app:** a privacy notice saying the audio goes to OpenAI for transcription.
 
-Next build steps (pick with the user):
-1. **Live Activity** "Armed" badge on the lock screen. Needs a widget extension target.
+Next build steps. Ask the user which to do; Claude recommended Phase 3:
+1. **Phase 3:** make Ask actually reach Claude (provider-independent adapter).
 2. **Phase 2:** transcript cleanup, with the original kept separately.
-3. **Phase 3:** make Ask actually reach Claude (provider-independent adapter).
+3. **Live Activity** "Armed" badge on the lock screen: **on hold** (the user said 2026-12-12). Needs a widget extension target.
+
+**Starting the next session:**
+1. Start the backend:
+   ```bash
+   scripts/run-backend.sh
+   ```
+2. Check the Funnel URL answers (§3).
+3. Ask the user to open CompanionProbe once so it re-arms.
+
+Nothing needs rebuilding unless code changes.
 
 Still undecided by the user:
 - **Hold-to-talk** (hold START, release to stop), like the Pebble Index 01 ring.
