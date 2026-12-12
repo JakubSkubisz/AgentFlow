@@ -80,7 +80,7 @@ Done 2026-12-12 (verified on hardware):
 - Watch: `AskViews.mc` ("Thinking" screen, answer screen). Claude Code is still a preview.
 - The user's claude.ai Pro/Max chat subscription can't serve API calls from our server. Claude Code tasks (Phase 4) use the user's own Claude Code sign-in instead.
 
-**Phase 4, Claude Code from the watch: built 2026-12-12 (ADR 0009); hardware test CC-1 pending.**
+**Phase 4, Claude Code from the watch: built and verified on hardware 2026-12-12 (ADR 0009, CC-1).**
 - Direction (user, 2026-12-12): every user brings their own Claude (Pro/Max plan or API key); the developer pays no model costs.
 - Bridge (`bridge/`, `scripts/run-bridge.sh`) runs on the Mac and drives the user's own `claude` CLI (`claude -p`, `--restricted`, acceptEdits). Permission prompts reach the watch through the PermissionRequest hook (`bridge/agentflow_bridge/hook.py`). Never automate approvals.
 - Config `~/.agentflow/bridge.toml` (folder `sandbox` = `~/AgentFlow-Sandbox`, $1 cap); token `~/.agentflow/bridge-token` (0600), made with `agentflow-admin.sh bridge-token`.
@@ -91,8 +91,7 @@ Done 2026-12-12 (verified on hardware):
 - `scripts/agentflow-admin.sh tasks` shows recent tasks (status and timing, never text).
 
 Next build steps after that:
-1. **Phase 4 hardware test (CC-1):** install the phone and watch apps, record a Claude Code request, approve on the watch.
-   Then move the rest off the developer's accounts: speech-to-text on the iPhone, Ask Claude through the user's own Claude Code or key.
+1. **Move the rest off the developer's accounts** (user direction, BYO credentials): the rest off the developer's accounts: speech-to-text on the iPhone, Ask Claude through the user's own Claude Code or key.
 2. **Phase 2:** transcript cleanup, with the original kept separately.
 3. **Live Activity** "Armed" badge on the lock screen: **on hold** (the user said 2026-12-12). Needs a widget extension target.
 

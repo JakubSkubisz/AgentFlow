@@ -52,4 +52,4 @@
 
 ## Verification
 - Bridge tests: 15/15, *mock*. A fake `claude` executable runs the real hook script through the real socket relay.
-- Live run with the user's Claude Code and a hardware approval on the watch: pending (TECHNICAL_VALIDATION, CC-1).
+- Live run with the user's Claude Code (Max plan) and an approval on the watch: **PASS, verified on hardware 2026-12-12** (TECHNICAL_VALIDATION, CC-1).
