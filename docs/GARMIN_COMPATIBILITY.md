@@ -63,12 +63,6 @@ Encoding of report entries: `container-codec-freq-channel` using API enum values
 |---|---|---|---|
 | — | — | not yet measured | — |
 
-## Button input used by hold-to-talk (ADR 0015)
-- `WatchUi.InputDelegate.onKeyPressed(keyEvent)`: "A physical button has been pressed down." Since API Level 1.1.2.
-- `WatchUi.InputDelegate.onKeyReleased(keyEvent)`: "A physical button has been released." Since API Level 1.1.2.
-- `KeyEvent.getKey()` compared with `WatchUi.KEY_ENTER` (START).
-- Source: SDK 9.3.1 docs, `doc/Toybox/WatchUi/InputDelegate.html`. The docs don't say in which order `onKeyPressed`, `onKeyReleased` and `onSelect` arrive for one press, or whether holding START inside an app triggers a system action. The app works with any order; to be checked on hardware (HT-1).
-
 ## Known undocumented items (to measure)
 Default capture settings · max `windowSize` · `onData` cadence · Opus bitrate ·
 valid container/codec pairs · `stop()`→`onComplete` ordering · max duration ·
