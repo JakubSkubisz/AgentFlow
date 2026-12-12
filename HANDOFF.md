@@ -56,11 +56,20 @@ Still owed by the user (armed mode endurance, ROADMAP ADR 0003 list):
 - A phone call, then a watch recording, then reopen the app (should re-arm).
 - Music playing while recording (optional).
 
-Next build steps, from the 2026-12-11 plan:
-1. **Thoughts library part 2:**
-   - offline queue: keep the clip until it uploads, bounded retries, "N waiting";
-   - sync with the backend;
-   - "save vs Ask" actions on the watch.
+Done 2026-12-12 (verified on hardware):
+- Offline queue (ADR 0006, OQ-1).
+- Save · Ask · Redo on the watch.
+- Latency cut to 2.3–3.8 s (LAT-1).
+- Persistent diagnostics log on the phone. Pull it over USB:
+  ```bash
+  xcrun devicectl device copy from --device 00008130-000974C414F8001C --domain-type appDataContainer --domain-identifier dev.agentflow.companionprobe --source "Library/Application Support/diagnostics.log" --destination /tmp/diag.log
+  ```
+- Every phone-app install closes the app. Tell the user to reopen it so the mic re-arms.
+
+**Open decision (user raised a privacy concern, 2026-12-12):** no backend sync of Thoughts for now. Recommended: Thoughts stay phone-only by default, and the server deletes each transcript once the phone has it. Sync would come later as opt-in, ideally encrypted. Waiting on the user's yes before changing the server.
+
+Next build steps:
+1. **Server forgets delivered transcripts** (if the user agrees, see above).
 2. **Live Activity** "Armed" badge on the lock screen. Needs a widget extension target.
 3. **Phase 2:** transcript cleanup, with the original kept separately.
 

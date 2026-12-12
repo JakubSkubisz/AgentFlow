@@ -1,6 +1,6 @@
 # ADR 0006 — Offline queue: keep a clip on the phone until it uploads
 
-- Status: accepted (approved by the user on 2026-12-12). Built; hardware test pending.
+- Status: accepted (approved by the user on 2026-12-12). Built and verified on hardware (TECHNICAL_VALIDATION OQ-1).
 - Context:
   - CLAUDE.md says raw audio is deleted after transcription.
   - A capture made without signal can't be transcribed yet. Deleting it would lose what the user said.
