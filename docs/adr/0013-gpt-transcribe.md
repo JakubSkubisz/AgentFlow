@@ -32,3 +32,6 @@
   about 50% more. A typical 10 s recording costs about $0.00075, still on the developer's key.
 - **Billing:** usage now comes back as `{"type": "duration"}` instead of tokens.
 - **Shutdown:** the February 26, 2027 shutdown no longer affects AgentFlow.
+
+## On hardware (2026-12-12)
+T-1 PASS: the word-list term "h14" was transcribed exactly. "AgentFlow" came out as "Asian flow" when the user spoke from farther away, so keywords improve spelling but don't guarantee it.
