@@ -92,6 +92,7 @@ final class Coordinator: ObservableObject {
         link.restore()
         queue.log = { [weak self] line in self?.append(line) }
         queue.onWaitingChanged = { [weak self] n in self?.waitingChanged(n) }
+        queue.onSavedLater = { t in Webhooks.shared.thoughtSaved(t) }
         waitingCount = queue.waitingCount
         queue.kick()
         recorder.onAutoStop = { [weak self] in
@@ -129,6 +130,7 @@ final class Coordinator: ObservableObject {
 
     /// Call when the app comes to the foreground: the only moment iOS lets us (re)start the mic.
     func appBecameActive() {
+        Webhooks.shared.kick()
         queue.kick()
         if waitingCount > 0 { sendWaiting(waitingCount, force: true) }
         guard keepArmed, !armedMic.isArmed else { return }
@@ -250,6 +252,7 @@ final class Coordinator: ObservableObject {
         t.destination = d
         try? thoughts.save()
         append("watch: \(d == .note ? "saved as a note" : "ask \(d.label)")")
+        Webhooks.shared.thoughtSaved(t)
         if d == .claude { askAgent(t, agent: "claude") }
         if d == .claudeCode { askAgent(t, agent: "claude_code") }
         if d == .mac { askAgent(t, agent: "dictate") }
@@ -336,6 +339,7 @@ final class Coordinator: ObservableObject {
                     t.costUSD = task.cost_usd
                     t.askStateRaw = "answered"
                     try? thoughts.save()
+                    Webhooks.shared.agentResult(t, ok: true)
                     append("ask \(name): done in \(secs) s\(task.cost_usd.map { String(format: ", $%.3f", $0) } ?? "")")
                     link.send(["type": "answer", "text": String((task.summary ?? "Done").prefix(120))])
                     asking = nil
@@ -381,6 +385,7 @@ final class Coordinator: ObservableObject {
                 t.costUSD = a.costUSD
                 t.askStateRaw = "answered"
                 try? thoughts.save()
+                Webhooks.shared.agentResult(t, ok: true)
                 append("ask Claude: done in \(String(format: "%.1f", Date().timeIntervalSince(started))) s (your API key)")
                 link.send(["type": "answer", "text": String(a.watch.prefix(120))])
                 asking = nil
@@ -395,6 +400,7 @@ final class Coordinator: ObservableObject {
     private func askFailed(_ t: Thought, _ text: String, log: String) {
         t.askStateRaw = "failed"; t.askError = text
         try? thoughts.save()
+        Webhooks.shared.agentResult(t, ok: false)
         if asking?.thought === t { asking = nil }
         append(log)
         link.send(["type": "askError", "text": String(text.prefix(120))])

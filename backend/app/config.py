@@ -42,6 +42,7 @@ class Settings:
     whisper_model: str = "gpt-transcribe"
     require_https: bool = True
     keep_audio: bool = False
+    dev_webhook_inbox: bool = False   # ADR 0018: developer-only test receiver, off by default
     token_ttl_days: int = 30
     # Transcripts the phone never acknowledged are erased after this long (ADR 0007).
     transcript_retention_hours: int = 24
@@ -72,6 +73,7 @@ class Settings:
             whisper_model=os.environ.get("AGENTFLOW_WHISPER_MODEL", "gpt-transcribe"),
             require_https=_bool("AGENTFLOW_REQUIRE_HTTPS", True),
             keep_audio=_bool("AGENTFLOW_KEEP_AUDIO", False),
+            dev_webhook_inbox=_bool("AGENTFLOW_DEV_WEBHOOK_INBOX", False),
             token_ttl_days=int(os.environ.get("AGENTFLOW_TOKEN_TTL_DAYS", "30")),
             transcript_retention_hours=int(os.environ.get("AGENTFLOW_TRANSCRIPT_RETENTION_HOURS", "24")),
             agent=os.environ.get("AGENTFLOW_AGENT", "bridge"),

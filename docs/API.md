@@ -58,3 +58,9 @@ Supported formats: `ogg/opus`, `wav/lpcm` (watch), `m4a/aac` (phone).
 ## Daily speech-to-text limit (ADR 0014)
 - `POST /v0/recordings` and `POST /v0/recordings/{id}/complete` may return 429 `{"detail": {"code": "daily_limit", "used_minutes", "limit_minutes"}}`. On complete, the upload is kept, so it can be retried later.
 - `GET /v0/account` adds `transcription: {used_minutes, limit_minutes, window_hours: 24}`.
+
+## Webhooks from the phone (ADR 0018)
+- The iPhone POSTs to the user's own HTTPS address. Signing follows Standard Webhooks:
+  `webhook-id`, `webhook-timestamp`, `webhook-signature: v1,…`.
+- Body: `{"type": "thought.saved" | "agent.result" | "test", "timestamp", "data", "text"}`.
+- Dev-only receiver: `POST /v0/dev/webhook-test`. It returns 404 unless `AGENTFLOW_DEV_WEBHOOK_INBOX=1` and logs only the delivery's shape.

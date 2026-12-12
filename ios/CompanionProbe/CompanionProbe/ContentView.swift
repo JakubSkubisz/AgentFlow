@@ -36,6 +36,17 @@ struct ContentView: View {
                 }
                 Section {
                     NavigationLink {
+                        WebhookView()
+                    } label: {
+                        LabeledContent("Webhook", value: Webhooks.shared.url == nil ? "Off" : (Webhooks.shared.enabled ? "On" : "Paused"))
+                    }
+                } header: {
+                    Text("Integrations")
+                } footer: {
+                    Text("Send your thoughts and answers to Slack, Zapier, n8n or your own server.")
+                }
+                Section {
+                    NavigationLink {
                         WordListView()
                     } label: {
                         LabeledContent("Word list", value: WordList.current.isEmpty ? "Empty" : "\(WordList.current.count) words")

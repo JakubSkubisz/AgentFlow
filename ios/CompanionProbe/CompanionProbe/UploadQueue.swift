@@ -26,6 +26,8 @@ final class UploadQueue {
 
     /// Number of captures waiting, after every change.
     var onWaitingChanged: ((Int) -> Void)?
+    /// A waiting capture was transcribed later, with no Review on the watch (webhooks, ADR 0018).
+    var onSavedLater: ((Thought) -> Void)?
     var log: ((String) -> Void)?
 
     private let context: ModelContext
@@ -51,7 +53,11 @@ final class UploadQueue {
             Task { @MainActor in
                 guard let self else { return }
                 let now = path.status == .satisfied
-                if now && !self.online { self.log?("Network back: retrying waiting captures"); self.retryAllNow() }
+                if now && !self.online {
+                    self.log?("Network back: retrying waiting captures")
+                    self.retryAllNow()
+                    Webhooks.shared.kick()
+                }
                 self.online = now
             }
         }
@@ -124,6 +130,7 @@ final class UploadQueue {
         if DemoMode.active { return }   // sample data: never upload
         for t in waiting() where (t.nextAttemptAt ?? .distantPast) <= Date() {
             _ = await attempt(t)
+            if t.status == .saved { onSavedLater?(t) }
         }
         scheduleNext()
     }
