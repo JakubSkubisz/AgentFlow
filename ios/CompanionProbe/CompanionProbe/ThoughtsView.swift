@@ -71,6 +71,7 @@ struct ThoughtsView: View {
                 HStack(spacing: 6) {
                     Text(t.createdAt.formatted(date: .abbreviated, time: .shortened))
                     if t.destination != .note { Text("· \(t.destination.label)") }
+                    if let who = t.addedBy { Text("· Added by \(who)").foregroundStyle(.purple) }
                     if t.askStateRaw == "asking" { Text("· Asking…").foregroundStyle(.orange) }
                     if t.askStateRaw == "failed" { Text("· Not answered").foregroundStyle(.red) }
                     if t.status != .saved {

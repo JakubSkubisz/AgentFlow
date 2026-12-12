@@ -42,6 +42,8 @@ class Account(Base):
     risky_mode: Mapped[str] = mapped_column(String(12), default="confirm")   # confirm | block
     # Sync Thoughts (ADR 0020): when the user turned it on; None = off (the default).
     thought_sync_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    # ADR 0022: AI apps may add notes (MCP add_thought); None = off (the default).
+    ai_notes_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
 
 
 class EmailCode(Base):
@@ -223,6 +225,12 @@ class SyncedThought(Base):
     original: Mapped[str] = mapped_column(Text, default="")
     cleaned: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     result: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # ADR 0022: a note an AI app added (its name), waiting for the phone to take it in.
+    origin: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    pulled_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    # ADR 0022: search by meaning. Unit vector (float32) and a hash of the text it came from.
+    embedding: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True)
+    embedded_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
 
 class OAuthClient(Base):

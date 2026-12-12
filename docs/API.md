@@ -73,10 +73,13 @@ Supported formats: `ogg/opus`, `wav/lpcm` (watch), `m4a/aac` (phone).
 - Without `NOTION_CLIENT_ID` and `NOTION_CLIENT_SECRET`: 503 `notion_not_configured`.
 
 ## MCP server and Sync Thoughts (ADR 0020)
-- AI apps: `POST /mcp` (Streamable HTTP; tools `search_thoughts`, `recent_thoughts`, `get_thought`), plus OAuth: `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource/mcp`.
+- AI apps: `POST /mcp` (Streamable HTTP; tools `search_thoughts` (meaning + words, ADR 0022), `recent_thoughts`, `get_thought`, `add_thought` (opt-in, ADR 0022)), plus OAuth: `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource/mcp`.
 - Approval page: `GET /oauth/approve?req=…` shows a 6-digit code; `GET /oauth/approve/status?req=…`.
 - Phone (account scope):
-  - `GET|PUT /v0/sync {on}`
+  - `GET|PUT /v0/sync {on}` (GET also returns `ai_notes`)
+  - `PUT /v0/sync/ai-notes {on}` (409 `sync_off` when sync is off)
+  - `GET /v0/thoughts/inbox` (notes AI apps added, not yet on the phone)
+  - `POST /v0/thoughts/inbox/ack {ids}` (at most 50)
   - `PUT|DELETE /v0/thoughts/{uuid}`
   - `POST /v0/mcp/lookup {code}`
   - `POST /v0/mcp/decide {approval_id, allow}`

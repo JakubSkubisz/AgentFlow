@@ -1,4 +1,4 @@
-// Screen 9: settings and connection status (native Menu2: buttons, swipe and
+// Settings and connection status (native Menu2: buttons, swipe and
 // tap all work), plus the watch-pairing screen.
 using Toybox.Communications;
 using Toybox.Graphics as Gfx;
@@ -23,7 +23,7 @@ class SettingsMenu extends WatchUi.Menu2 {
         addItem(pairItem);
         addItem(new WatchUi.MenuItem("Microphone", Nav.session.micName() + " · armed in phone app", :mic, {}));
         addItem(new WatchUi.MenuItem("Test buzzes", "Feel each alert", :buzzes, {}));
-        addItem(new WatchUi.MenuItem("AgentFlow", "v0.2 · 12 Dec · Save/Ask", :about, {}));
+        addItem(new WatchUi.MenuItem("AgentFlow", "v0.3 · 12 Dec", :about, {}));
         checkServer();
     }
 
@@ -145,7 +145,7 @@ class PairView extends WatchUi.View {
         var h = dc.getHeight();
         var cx = w / 2;
         Theme.clear(dc);
-        Theme.text(dc, cx, h * 18 / 100, Gfx.FONT_XTINY, "Watch pairing", Theme.MUTED);
+        Theme.title(dc, "Watch pairing", Theme.MUTED);
         if (Api.isPaired()) {
             Theme.check(dc, cx, h * 42 / 100, w * 10 / 100, Theme.GREEN_TEXT);
             Theme.text(dc, cx, h * 60 / 100, Gfx.FONT_MEDIUM, "Paired", Theme.FG);

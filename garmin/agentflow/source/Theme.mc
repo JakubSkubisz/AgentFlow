@@ -19,6 +19,20 @@ module Theme {
 
     const CENTER = Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER;
 
+    // Shared layout, in % of screen height, so every screen lines up the same way.
+    const TITLE_Y = 16;     // small label at the top
+    const HINT_Y = 85;      // button hint at the bottom
+    const BTN_H = 44;       // pill buttons
+    const SMALL_BTN_H = 36;
+
+    function title(dc, str, color) {
+        text(dc, dc.getWidth() / 2, dc.getHeight() * TITLE_Y / 100, Gfx.FONT_XTINY, str, color);
+    }
+
+    function hint(dc, str) {
+        text(dc, dc.getWidth() / 2, dc.getHeight() * HINT_Y / 100, Gfx.FONT_XTINY, str, MUTED);
+    }
+
     function clear(dc) {
         dc.setColor(FG, BG);
         dc.clear();
@@ -29,8 +43,7 @@ module Theme {
         dc.drawText(x, y, font, str, CENTER);
     }
 
-    // Wraps and truncates text into a box centred on (cx, cy).
-    // Wraps str into a w×h box. If it doesn't fit in `font`, drops to
+    // Wraps str into a w×h box centred on (cx, cy). If it doesn't fit in `font`, drops to
     // FONT_XTINY before truncating (fitTextToArea returns null when the text
     // doesn't fit and truncate is false).
     function wrapped(dc, cx, cy, w, h, font, str, color) {
@@ -53,12 +66,6 @@ module Theme {
     function hit(x, y, cx, cy, w, h) {
         var m = 12;
         return x >= cx - w / 2 - m && x <= cx + w / 2 + m && y >= cy - h / 2 - m && y <= cy + h / 2 + m;
-    }
-
-    // Small amber marker for screens that show sample data, never real results.
-    function previewBadge(dc) {
-        var w = dc.getWidth();
-        pill(dc, w / 2, dc.getHeight() * 10 / 100, w * 30 / 100, 26, 0x412402, "Preview", AMBER);
     }
 
     // Microphone glyph built from primitives (no bitmap needed).

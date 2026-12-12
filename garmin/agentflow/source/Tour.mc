@@ -4,7 +4,7 @@
 // (AGENTFLOW_TOUR=1 scripts/build-watch.sh ...). Never sideload a tour build.
 // Nothing is sent to the phone: the tour drives the screens directly.
 //
-// Scenes: 1 save a thought (steps 1-5) · 2 Ask Claude Code, preview (6-16)
+// Scenes: 1 save a thought (steps 1-5) · 2 Ask Claude Code, sample data (6-16)
 //         3 no signal, saved for later (17-22).
 // HOLD[i] is the time from step i to step i+1 (step 0 = Home at app start).
 // scripts/demo-video/compose.swift mirrors these numbers.
@@ -20,6 +20,7 @@ class Tour {
     hidden var _timer;
     hidden var _agents;
     hidden var _approval;
+    hidden var _later;
 
     function start() {
         _timer = new Timer.Timer();
@@ -62,16 +63,29 @@ class Tour {
             _agents = new AgentView();
             Nav.show(_agents, new AgentDelegate(_agents));
         } else if (_i == 11) {                           // DOWN to Claude Code
-            _agents.sel = 1;
-            WatchUi.requestUpdate();
-        } else if (_i == 12) {                           // START: sample task runs
-            s.state = S_IDLE;
-            Nav.task("Claude Code", false);              // asks for approval at 5 s
-        } else if (_i == 13) {                           // take over that approval screen
-            _approval = new ApprovalView("Claude Code");
-            Nav.show(_approval, new ApprovalDelegate(_approval));
-        } else if (_i == 14 || _i == 15) {               // START twice: arm, then confirm
+            _agents.move(1);
+        } else if (_i == 12) {                           // START: Claude Code works (sample)
+            s.state = S_ASKING;
+            s.askAgent = "Claude Code";
+            s.askStep = "Starting on your Mac";
+            s.askStartedAt = now;
+            Nav.asking();
+        } else if (_i == 13) {                           // it asks permission
+            s.state = S_APPROVAL;
+            s.approvalText = "Run: npm test";
+            s.approvalSecs = 120;
+            s.approvalRisky = false;
+            s.approvalAlways = false;
+            _approval = new AskApprovalView();
+            Nav.show(_approval, new AskApprovalDelegate(_approval));
+        } else if (_i == 14) {                           // START once: armed
             _approval.allow();
+        } else if (_i == 15) {                           // START again: shown, not sent
+            s.state = S_ASKING;
+            s.askStep = "Allowed. Continuing";
+            Nav.asking();
+            _later = new Timer.Timer();
+            _later.start(method(:answer), 3000, false);
         } else if (_i == 16) {
             Nav.home();
         } else if (_i == 20) {                           // no signal: kept on the phone
@@ -88,5 +102,10 @@ class Tour {
         } else {
             System.println("TOUR END");
         }
+    }
+
+    function answer() as Void {
+        Nav.session.state = S_IDLE;
+        Nav.answer("Tests pass · 12 files", true);
     }
 }

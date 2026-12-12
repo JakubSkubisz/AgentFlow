@@ -114,6 +114,7 @@ struct NotionView: View {
                 }
                 Section {
                     Toggle("Also save notes to Notion", isOn: Binding(get: { notion.alsoNotes }, set: { notion.alsoNotes = $0 }))
+                    Toggle("Also save answers to Notion", isOn: Binding(get: { notion.alsoAnswers }, set: { notion.alsoAnswers = $0 }))
                 } footer: {
                     Text("On the watch, “Notion” in Send to always saves a page. With this on, thoughts you Save as notes go to Notion too.")
                 }
@@ -206,6 +207,17 @@ struct AIAppsView: View {
                 Text("Off by default. When on, your saved thoughts and agents' answers are copied to the AgentFlow server so AI apps you connect below can search them. Turning it off deletes every copy from the server. Thoughts stay on this phone either way.")
             }
 
+            if sync.on {
+                Section {
+                    Toggle("Let AI apps add notes", isOn: Binding(get: { sync.aiNotes }, set: { want in
+                        Task { working = true; await sync.setAINotes(want); working = false }
+                    }))
+                    .disabled(working)
+                } footer: {
+                    Text("Off by default. When on, an app you connected can save a note here when you ask it to (\"remember this\"). Notes show in Thoughts marked with the app's name. Up to 50 a day; apps still can't change or delete anything.")
+                }
+            }
+
             Section {
                 Text(address).font(.footnote.monospaced()).textSelection(.enabled)
                 Button(copied ? "Copied" : "Copy address") { UIPasteboard.general.string = address; copied = true }
@@ -217,7 +229,7 @@ struct AIAppsView: View {
 
             Section("Approve a connection") {
                 if let p = pending {
-                    Text("**\(p.client_name)** (\(p.redirect_host)) wants to read the thoughts you sync to AgentFlow. It can't change or delete anything.")
+                    Text("**\(p.client_name)** (\(p.redirect_host)) wants to read the thoughts you sync to AgentFlow. It can't change or delete anything, and it can add notes only if you allow that above.")
                     if !p.sync_on { Text("Sync Thoughts is off, so it will find nothing until you turn it on.").font(.footnote).foregroundStyle(.orange) }
                     Button("Allow") { Task { await decide(true) } }.disabled(working)
                     Button("Don't allow", role: .destructive) { Task { await decide(false) } }.disabled(working)

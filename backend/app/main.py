@@ -11,6 +11,7 @@ from .agents import Agent, make_agent
 from .agents.runner import TaskRunner
 from .api import accounts, bridge, devhooks, diagnostics, mcp, notion, pairing, recordings, tasks
 from .config import Settings
+from .embeddings import make_embedder
 from . import mcp_app
 from . import logredact
 from .db import make_engine, make_sessionmaker
@@ -36,7 +37,8 @@ def create_app(
     sm = make_sessionmaker(engine)
     mcp_server = mcp_asgi = mcp_provider = None
     if settings.public_url:   # ADR 0020: MCP server for AI apps
-        mcp_server, mcp_asgi, mcp_provider = mcp_app.build(sm, settings.public_url)
+        mcp_server, mcp_asgi, mcp_provider = mcp_app.build(
+            sm, settings.public_url, make_embedder(settings.embeddings, settings.openai_api_key))
 
     @contextlib.asynccontextmanager
     async def lifespan(_app):

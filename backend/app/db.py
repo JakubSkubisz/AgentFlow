@@ -36,7 +36,10 @@ _ADDED_COLUMNS = {
     # Phase 5 (ADR 0012): accounts.
     "devices": {"account_id": "VARCHAR(32)"},
     # ADR 0020: opt-in Thought sync.
-    "accounts": {"thought_sync_at": "DATETIME"},
+    "accounts": {"thought_sync_at": "DATETIME", "ai_notes_at": "DATETIME"},
+    # ADR 0022: notes added by AI apps; search by meaning.
+    "synced_thoughts": {"origin": "VARCHAR(100)", "pulled_at": "DATETIME",
+                        "embedding": "BLOB", "embedded_hash": "VARCHAR(64)"},
     "pairing_requests": {"kind": "VARCHAR(8) DEFAULT 'watch'", "account_id": "VARCHAR(32)"},
     "approvals": {"risky": "BOOLEAN DEFAULT 0"},
     "tasks": {"project": "VARCHAR(64)", "step": "VARCHAR(120)", "cost_usd": "FLOAT", "claimed_at": "DATETIME"},

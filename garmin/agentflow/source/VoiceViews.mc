@@ -1,11 +1,12 @@
-// Screens 1-4 and the error screen: the voice loop that is verified on hardware.
+// The voice loop: Home, Recording, Transcribing, Review, Saved, Error, and the
+// short-recording check before sending.
 using Toybox.Graphics as Gfx;
 using Toybox.Lang;
 using Toybox.System;
 using Toybox.Timer;
 using Toybox.WatchUi;
 
-// ---------- 1 Home ----------
+// ---------- Home ----------
 
 class HomeView extends WatchUi.View {
     var btnR = 0;
@@ -21,12 +22,13 @@ class HomeView extends WatchUi.View {
         cx = w / 2;
         cy = h * 48 / 100;
         btnR = w * 19 / 100;
-        setY = h * 87 / 100;
+        setY = h * Theme.HINT_Y / 100;
         Theme.clear(dc);
-        Theme.text(dc, cx, h * 15 / 100, Gfx.FONT_XTINY, "AgentFlow", Theme.MUTED);
         var n = Nav.session.waiting;
         if (n > 0) {
-            Theme.text(dc, cx, h * 23 / 100, Gfx.FONT_XTINY, n + " waiting to send", Theme.AMBER);
+            Theme.title(dc, n + " waiting to send", Theme.AMBER);   // replaces the name while it matters
+        } else {
+            Theme.title(dc, "AgentFlow", Theme.MUTED);
         }
         dc.setColor(Theme.CORAL, Theme.CORAL);
         dc.fillCircle(cx, cy, btnR);
@@ -37,7 +39,7 @@ class HomeView extends WatchUi.View {
         } else {
             Theme.text(dc, cx, h * 74 / 100, Gfx.FONT_XTINY, "Phone not connected", Theme.RED);
         }
-        Theme.pill(dc, cx, setY, w * 30 / 100, 30, Theme.SURFACE, "Settings", Theme.FG);
+        Theme.pill(dc, cx, setY, w * 32 / 100, Theme.SMALL_BTN_H, Theme.SURFACE, "Settings", Theme.FG);
     }
 }
 
@@ -55,14 +57,14 @@ class HomeDelegate extends WatchUi.BehaviorDelegate {
         var r = _v.btnR + 20;
         if (dx * dx + dy * dy <= r * r) {
             Nav.session.start();
-        } else if (p[1] > _v.setY - 30) {
+        } else if (p[1] > _v.setY - Theme.SMALL_BTN_H) {
             Nav.settings();
         }
         return true;
     }
 }
 
-// ---------- 2 Recording ----------
+// ---------- Recording ----------
 
 class RecordingView extends WatchUi.View {
     hidden var _timer = null;
@@ -97,7 +99,7 @@ class RecordingView extends WatchUi.View {
             dc.setPenWidth(1);
             Theme.text(dc, cx, h * 44 / 100, Gfx.FONT_MEDIUM, "Starting…", Theme.FG);
             Theme.text(dc, cx, h * 58 / 100, Gfx.FONT_XTINY, "Waiting for " + s.micName(), Theme.MUTED);
-            Theme.text(dc, cx, h * 82 / 100, Gfx.FONT_XTINY, "Back to cancel", Theme.MUTED);
+            Theme.hint(dc, "Back to cancel");
             return;
         }
         // 30 s budget shown as a ring that empties.
@@ -119,7 +121,7 @@ class RecordingView extends WatchUi.View {
         Theme.text(dc, cx + 12, h * 30 / 100, Gfx.FONT_SMALL, "Listening", 0xF09595);
         Theme.text(dc, cx, h * 50 / 100, Gfx.FONT_NUMBER_MEDIUM, Theme.mmss(ms), Theme.FG);
         Theme.text(dc, cx, h * 70 / 100, Gfx.FONT_XTINY, s.micName() + " mic", Theme.MUTED);
-        Theme.text(dc, cx, h * 82 / 100, Gfx.FONT_XTINY, "Start or tap to stop", Theme.MUTED);
+        Theme.hint(dc, "Start or tap to stop");
     }
 }
 
@@ -129,7 +131,7 @@ class RecordingDelegate extends WatchUi.BehaviorDelegate {
     function onBack() { Nav.session.cancel(); return true; }
 }
 
-// ---------- 3 Processing ----------
+// ---------- Transcribing ----------
 
 class ProcessingView extends WatchUi.View {
     hidden var _timer = null;
@@ -165,7 +167,7 @@ class ProcessingView extends WatchUi.View {
         var s = Nav.session;
         var secs = (System.getTimer() - s.stoppedAt) / 100;
         Theme.text(dc, cx, h * 58 / 100, Gfx.FONT_XTINY, s.micName() + " · " + (secs / 10) + "." + (secs % 10) + " s", Theme.MUTED);
-        Theme.text(dc, cx, h * 82 / 100, Gfx.FONT_XTINY, "Back to cancel", Theme.MUTED);
+        Theme.hint(dc, "Back to cancel");
     }
 }
 
@@ -175,17 +177,17 @@ class ProcessingDelegate extends WatchUi.BehaviorDelegate {
     function onBack() { Nav.session.discard(); return true; }
 }
 
-// ---------- 4 Review ----------
+// ---------- Review ----------
 
-// Save (START, default) keeps it as a note in Thoughts; Ask (UP) picks an agent;
+// Save (START, default) keeps it as a note in Thoughts; Ask (UP) picks a destination;
 // Redo (DOWN) drops it and records again (ADR 0004). Back also keeps it as a note.
+// A destination spoken first ("Notion, …", ADR 0021) makes Send the default instead.
 class ReviewView extends WatchUi.View {
     var saveX = 0;
     var askX = 0;
     var redoX = 0;
     var btnY = 0;
     var btnW = 0;
-    const BTN_H = 44;
 
     function initialize() { View.initialize(); }
 
@@ -195,7 +197,7 @@ class ReviewView extends WatchUi.View {
         var cx = w / 2;
         btnW = w * 26 / 100;
         var gap = w * 3 / 100;
-        btnY = h * 68 / 100;
+        btnY = h * 70 / 100;
         saveX = cx - btnW - gap;
         askX = cx;
         redoX = cx + btnW + gap;
@@ -204,21 +206,21 @@ class ReviewView extends WatchUi.View {
         var label = routed ? "To " + Nav.session.route
                            : (Nav.session.transcriptCleaned ? "Cleaned up" : "You said");
         if (Nav.session.isShort()) {
-            Theme.text(dc, cx, h * 15 / 100, Gfx.FONT_XTINY, label + " · short", Theme.AMBER);
+            Theme.title(dc, label + " · short", Theme.AMBER);
         } else {
-            Theme.text(dc, cx, h * 15 / 100, Gfx.FONT_XTINY, label, routed ? Theme.CORAL : Theme.MUTED);
+            Theme.title(dc, label, routed ? Theme.CORAL : Theme.MUTED);
         }
-        Theme.wrapped(dc, cx, h * 40 / 100, w * 80 / 100, h * 36 / 100, Gfx.FONT_TINY, Nav.session.transcript, Theme.FG);
+        Theme.wrapped(dc, cx, h * 41 / 100, w * 80 / 100, h * 36 / 100, Gfx.FONT_TINY, Nav.session.transcript, Theme.FG);
         if (routed) {
             // ADR 0021: the spoken destination is the default; Save and the other agents stay one step away.
-            Theme.pill(dc, saveX, btnY, btnW, BTN_H, Theme.PURPLE, "Send", Theme.FG);
-            Theme.pill(dc, askX, btnY, btnW, BTN_H, Theme.GREEN, "Save", 0xEAF3DE);
+            Theme.pill(dc, saveX, btnY, btnW, Theme.BTN_H, Theme.PURPLE, "Send", Theme.FG);
+            Theme.pill(dc, askX, btnY, btnW, Theme.BTN_H, Theme.GREEN, "Save", 0xEAF3DE);
         } else {
-            Theme.pill(dc, saveX, btnY, btnW, BTN_H, Theme.GREEN, "Save", 0xEAF3DE);
-            Theme.pill(dc, askX, btnY, btnW, BTN_H, Theme.PURPLE, "Ask", Theme.FG);
+            Theme.pill(dc, saveX, btnY, btnW, Theme.BTN_H, Theme.GREEN, "Save", 0xEAF3DE);
+            Theme.pill(dc, askX, btnY, btnW, Theme.BTN_H, Theme.PURPLE, "Ask", Theme.FG);
         }
-        Theme.pill(dc, redoX, btnY, btnW, BTN_H, Theme.SURFACE, "Redo", Theme.FG);
-        Theme.text(dc, cx, h * 81 / 100, Gfx.FONT_XTINY, routed ? "Start: send · Up: other" : "Up: ask · Down: redo", Theme.MUTED);
+        Theme.pill(dc, redoX, btnY, btnW, Theme.BTN_H, Theme.SURFACE, "Redo", Theme.FG);
+        Theme.hint(dc, routed ? "Start: send · Up: other" : "Up: ask · Down: redo");
     }
 }
 
@@ -238,11 +240,11 @@ class ReviewDelegate extends WatchUi.BehaviorDelegate {
 
     function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean {
         var p = evt.getCoordinates();
-        if (Theme.hit(p[0], p[1], _v.saveX, _v.btnY, _v.btnW, _v.BTN_H)) {
+        if (Theme.hit(p[0], p[1], _v.saveX, _v.btnY, _v.btnW, Theme.BTN_H)) {
             if (routed()) { Nav.ask(Nav.session.route); } else { Nav.session.save(); }
-        } else if (Theme.hit(p[0], p[1], _v.askX, _v.btnY, _v.btnW, _v.BTN_H)) {
+        } else if (Theme.hit(p[0], p[1], _v.askX, _v.btnY, _v.btnW, Theme.BTN_H)) {
             if (routed()) { Nav.session.save(); } else { Nav.agents(); }
-        } else if (Theme.hit(p[0], p[1], _v.redoX, _v.btnY, _v.btnW, _v.BTN_H)) {
+        } else if (Theme.hit(p[0], p[1], _v.redoX, _v.btnY, _v.btnW, Theme.BTN_H)) {
             Nav.session.redo();
         }
         return true;
@@ -298,7 +300,6 @@ class ErrorView extends WatchUi.View {
     var cx = 0;
     var btnY = 0;
     var btnW = 0;
-    const BTN_H = 44;
 
     function initialize() { View.initialize(); }
 
@@ -307,11 +308,12 @@ class ErrorView extends WatchUi.View {
         var h = dc.getHeight();
         cx = w / 2;
         btnW = w * 40 / 100;
-        btnY = h * 77 / 100;
+        btnY = h * 74 / 100;
         Theme.clear(dc);
-        Theme.cross(dc, cx, h * 22 / 100, w * 8 / 100, Theme.RED);
-        Theme.wrapped(dc, cx, h * 49 / 100, w * 84 / 100, h * 38 / 100, Gfx.FONT_TINY, Nav.session.error, Theme.FG);
-        Theme.pill(dc, cx, btnY, btnW, BTN_H, Theme.SURFACE, "Try again", Theme.FG);
+        Theme.cross(dc, cx, h * 20 / 100, w * 8 / 100, Theme.RED);
+        Theme.wrapped(dc, cx, h * 46 / 100, w * 84 / 100, h * 32 / 100, Gfx.FONT_TINY, Nav.session.error, Theme.FG);
+        Theme.pill(dc, cx, btnY, btnW, Theme.BTN_H, Theme.SURFACE, "Try again", Theme.FG);
+        Theme.hint(dc, "Back for home");
     }
 }
 
@@ -324,7 +326,7 @@ class ErrorDelegate extends WatchUi.BehaviorDelegate {
 
     function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean {
         var p = evt.getCoordinates();
-        if (Theme.hit(p[0], p[1], _v.cx, _v.btnY, _v.btnW, _v.BTN_H)) {
+        if (Theme.hit(p[0], p[1], _v.cx, _v.btnY, _v.btnW, Theme.BTN_H)) {
             Nav.session.start();
         }
         return true;
@@ -339,7 +341,6 @@ class ShortSendView extends WatchUi.View {
     var backX = 0;
     var btnY = 0;
     var btnW = 0;
-    const BTN_H = 44;
 
     function initialize(a) { View.initialize(); agent = a; }
 
@@ -354,13 +355,13 @@ class ShortSendView extends WatchUi.View {
         backX = cx + btnW / 2 + gap;
         var n = Nav.session.wordCount();
         Theme.clear(dc);
-        Theme.text(dc, cx, h * 15 / 100, Gfx.FONT_XTINY, "Only " + n + (n == 1 ? " word" : " words"), Theme.AMBER);
+        Theme.title(dc, "Only " + n + (n == 1 ? " word" : " words"), Theme.AMBER);
         Theme.wrapped(dc, cx, h * 33 / 100, w * 76 / 100, h * 18 / 100, Gfx.FONT_TINY, "\"" + Nav.session.transcript + "\"", Theme.FG);
         var q = "Type on Mac".equals(agent) ? "Type it on your Mac?" : "Send to " + agent + "?";
         Theme.text(dc, cx, h * 52 / 100, Gfx.FONT_XTINY, q, Theme.MUTED);
-        Theme.pill(dc, sendX, btnY, btnW, BTN_H, Theme.PURPLE, "Send", Theme.FG);
-        Theme.pill(dc, backX, btnY, btnW, BTN_H, Theme.SURFACE, "Back", Theme.FG);
-        Theme.text(dc, cx, h * 83 / 100, Gfx.FONT_XTINY, "Start: send", Theme.MUTED);
+        Theme.pill(dc, sendX, btnY, btnW, Theme.BTN_H, Theme.PURPLE, "Send", Theme.FG);
+        Theme.pill(dc, backX, btnY, btnW, Theme.BTN_H, Theme.SURFACE, "Back", Theme.FG);
+        Theme.hint(dc, "Start: send");
     }
 }
 
@@ -373,9 +374,9 @@ class ShortSendDelegate extends WatchUi.BehaviorDelegate {
 
     function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean {
         var p = evt.getCoordinates();
-        if (Theme.hit(p[0], p[1], _v.sendX, _v.btnY, _v.btnW, _v.BTN_H)) {
+        if (Theme.hit(p[0], p[1], _v.sendX, _v.btnY, _v.btnW, Theme.BTN_H)) {
             Nav.session.ask(_v.agent);
-        } else if (Theme.hit(p[0], p[1], _v.backX, _v.btnY, _v.btnW, _v.BTN_H)) {
+        } else if (Theme.hit(p[0], p[1], _v.backX, _v.btnY, _v.btnW, Theme.BTN_H)) {
             Nav.review();
         }
         return true;

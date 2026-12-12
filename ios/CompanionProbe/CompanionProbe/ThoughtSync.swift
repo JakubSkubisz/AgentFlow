@@ -14,6 +14,9 @@ final class ThoughtSync: ObservableObject {
     @Published private(set) var on = UserDefaults.standard.bool(forKey: "syncThoughts")
     @Published private(set) var progress: String?
     @Published private(set) var lastError: String?
+    /// ADR 0022: connected AI apps may add notes (server is the truth).
+    @Published private(set) var aiNotes = UserDefaults.standard.bool(forKey: "syncAINotes")
+    private var pulling = false
 
     private var pendingUp = Set(UserDefaults.standard.stringArray(forKey: "syncPendingUp") ?? [])
     private var pendingDelete = Set(UserDefaults.standard.stringArray(forKey: "syncPendingDelete") ?? [])
@@ -38,13 +41,69 @@ final class ThoughtSync: ObservableObject {
     /// The server is the truth (another phone on the same account may have changed it).
     func refresh() async {
         guard let backend, backend.accountID != nil else { return }
-        struct R: Decodable { let on: Bool; let count: Int }
+        struct R: Decodable { let on: Bool; let count: Int; let ai_notes: Bool? }
         guard let req = try? backend.request("GET", "/v0/sync"),
               let (data, resp) = try? await URLSession.shared.data(for: req),
               (try? backend.check(resp, data)) != nil,
               let r = try? JSONDecoder().decode(R.self, from: data) else { return }
         set(r.on)
+        setAI(r.ai_notes ?? false)
         if r.on { progress = "\(r.count) thoughts on the server" }
+        if aiNotes { await pullInbox() }
+    }
+
+    // MARK: Notes added by AI apps (ADR 0022)
+
+    func setAINotes(_ want: Bool) async {
+        guard let backend else { return }
+        struct R: Decodable { let ai_notes: Bool }
+        do {
+            let r: R = try await backend.json("PUT", "/v0/sync/ai-notes", body: ["on": want])
+            setAI(r.ai_notes)
+            lastError = nil
+        } catch {
+            lastError = message(error)
+        }
+    }
+
+    private func setAI(_ v: Bool) {
+        aiNotes = v
+        UserDefaults.standard.set(v, forKey: "syncAINotes")
+    }
+
+    /// Take in notes AI apps added: each becomes a saved thought on this phone, then is acknowledged.
+    func pullInbox() async {
+        guard on, aiNotes, !pulling, !DemoMode.active, let backend, let context else { return }
+        pulling = true
+        defer { pulling = false }
+        struct Item: Decodable { let thought_id: String; let created_at: String; let text: String; let origin: String? }
+        struct Box: Decodable { let thoughts: [Item] }
+        struct Ack: Decodable { let acked: Int }
+        guard let req = try? backend.request("GET", "/v0/thoughts/inbox"),
+              let (data, resp) = try? await URLSession.shared.data(for: req),
+              (try? backend.check(resp, data)) != nil,
+              let box = try? JSONDecoder().decode(Box.self, from: data), !box.thoughts.isEmpty else { return }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var taken: [String] = []
+        for item in box.thoughts {
+            guard let id = UUID(uuidString: item.thought_id) else { continue }
+            let existing = FetchDescriptor<Thought>(predicate: #Predicate { $0.id == id })
+            if (try? context.fetchCount(existing)) ?? 0 == 0 {
+                let name = item.origin ?? "an AI app"
+                let t = Thought(source: "Added by \(name)", durationSeconds: 0)
+                t.id = id
+                t.createdAt = iso.date(from: item.created_at) ?? ISO8601DateFormatter().date(from: item.created_at) ?? Date()
+                t.originalTranscript = item.text
+                t.status = .saved
+                t.addedBy = name
+                context.insert(t)
+            }
+            taken.append(item.thought_id)
+        }
+        do { try context.save() } catch { DiagLog.write("sync: couldn't save added notes"); return }
+        let r: Ack? = try? await backend.json("POST", "/v0/thoughts/inbox/ack", body: ["ids": taken])
+        DiagLog.write("sync: took in \(taken.count) note(s) added by AI apps (acked \(r?.acked ?? 0))")
     }
 
     private func set(_ v: Bool) {
@@ -70,6 +129,7 @@ final class ThoughtSync: ObservableObject {
 
     /// Send what's waiting (app opened, network back). Bounded per run.
     func kick() {
+        if on && aiNotes { Task { await refresh() } }
         guard on, !busy, !(pendingUp.isEmpty && pendingDelete.isEmpty) else { return }
         busy = true
         Task {

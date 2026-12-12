@@ -123,8 +123,9 @@ def test_full_flow_search_and_read(env):
     assert init.status_code == 200, init.text
     assert init.json()["result"]["serverInfo"]["name"] == "AgentFlow"
     tools = {t["name"]: t for t in rpc(client, at, "tools/list").json()["result"]["tools"]}
-    assert set(tools) == {"search_thoughts", "recent_thoughts", "get_thought"}
-    assert all(t["annotations"]["readOnlyHint"] for t in tools.values())
+    assert set(tools) == {"search_thoughts", "recent_thoughts", "get_thought", "add_thought"}
+    assert all(t["annotations"]["readOnlyHint"] for n, t in tools.items() if n != "add_thought")
+    assert tools["add_thought"]["annotations"]["readOnlyHint"] is False
     out = call(client, at, "search_thoughts", query="dentist")
     assert T1 in out and "oat milk" in out and T2 not in out
     assert T2 in call(client, at, "search_thoughts", query="tests pass")       # answers are searchable
@@ -151,7 +152,7 @@ def test_sync_is_opt_in_and_off_deletes(env):
     _, tok, _, _ = connect(client, app, phone)
     assert T1 in call(client, tok["access_token"], "recent_thoughts")
     sync(client, phone, on=False)
-    assert client.get("/v0/sync", headers=phone).json() == {"on": False, "count": 0}
+    assert client.get("/v0/sync", headers=phone).json() == {"on": False, "count": 0, "ai_notes": False}
     assert "Sync Thoughts is off" in call(client, tok["access_token"], "recent_thoughts")
     sync(client, phone)
     put(client, phone, T1, "hello again")

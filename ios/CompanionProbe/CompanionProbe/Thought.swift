@@ -69,6 +69,8 @@ final class Thought {
     /// the command is what gets sent; the transcript itself is never changed.
     var routeRaw: String? = nil
     var routedText: String? = nil
+    /// ADR 0022: a note an AI app added through the MCP server (its name), e.g. "Claude".
+    var addedBy: String? = nil
 
     init(source: String, durationSeconds: Double) {
         id = UUID()

@@ -39,6 +39,12 @@ final class Notion: ObservableObject {
         set { UserDefaults.standard.set(newValue, forKey: "notionAlsoNotes"); objectWillChange.send() }
     }
 
+    /// ADR 0022: when Claude or Claude Code answers, save the question and answer as a page.
+    var alsoAnswers: Bool {
+        get { UserDefaults.standard.bool(forKey: "notionAlsoAnswers") }
+        set { UserDefaults.standard.set(newValue, forKey: "notionAlsoAnswers"); objectWillChange.send() }
+    }
+
     private var queue: [Delivery] = []
     private var outcomes: [String: Outcome] = [:]
     private var sending = false
@@ -177,6 +183,11 @@ final class Notion: ObservableObject {
         let firstLine = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
         let title = firstLine.count > 80 ? String(firstLine.prefix(79)) + "…" : firstLine
         var blocks: [[String: Any]] = paragraphs(text)
+        if let answer = t.result, !answer.isEmpty, t.destination == .claude || t.destination == .claudeCode {
+            blocks.append(["object": "block", "type": "heading_3",
+                           "heading_3": ["rich_text": [rich(t.destination == .claude ? "Claude's answer" : "Claude Code's report")]]])
+            blocks += paragraphs(answer)
+        }
         if let cleaned = t.cleanedText, !cleaned.isEmpty, cleaned != t.originalTranscript, !t.originalTranscript.isEmpty {
             blocks.append(["object": "block", "type": "divider", "divider": [String: Any]()])
             blocks.append(["object": "block", "type": "heading_3",

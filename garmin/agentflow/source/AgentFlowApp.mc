@@ -1,7 +1,9 @@
-// AgentFlow — Phase 1 product app. Screens:
-//   1 Home  2 Recording  3 Processing  4 Review  (+ Error)        VoiceViews.mc
-//   5 Agent  6 Task status  7 Approval  8 Completed (Preview data) PreviewViews.mc
-//   9 Settings (+ Pair)                                            SettingsViews.mc
+// AgentFlow watch app. Screens:
+//   Home, Recording, Transcribing, Review, Saved, Error, Short check   VoiceViews.mc
+//   Send to, Working, Claude Code approval, Answer                     AskViews.mc
+//   Settings, Test buzzes, Watch pairing                               SettingsViews.mc
+// Logic: Session.mc (state machine), PhoneMic.mc (phone link). Look: Theme.mc, Haptics.mc.
+// Simulator only: Tour.mc (demo video), Gallery.mc (layout check).
 using Toybox.Application;
 using Toybox.WatchUi;
 
@@ -11,12 +13,16 @@ class AgentFlowApp extends Application.AppBase {
     }
 
     hidden var _tour = null;
+    hidden var _gallery = null;
 
     function onStart(state) {
         Nav.session = new Session();
         if (BuildConfig.TOUR) {
             _tour = new Tour();
             _tour.start();
+        } else if (BuildConfig.GALLERY) {
+            _gallery = new Gallery();
+            _gallery.start();
         }
     }
 
@@ -62,9 +68,6 @@ module Nav {
     function answer(text, ok) { show(new AnswerView(text, ok), new AnswerDelegate()); }
 
     function agents() { var v = new AgentView(); show(v, new AgentDelegate(v)); }
-    function task(agentName, resumed) { var v = new TaskView(agentName, resumed); show(v, new TaskDelegate(v)); }
-    function approval(agentName) { var v = new ApprovalView(agentName); show(v, new ApprovalDelegate(v)); }
-    function done(summary, ok) { var v = new DoneView(summary, ok); show(v, new DoneDelegate(v)); }
 
     function settings() {
         var m = new SettingsMenu();

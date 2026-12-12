@@ -59,7 +59,7 @@ class SyncIn(BaseModel):
 def sync_state(ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> dict:
     a = _account(ctx, db)
     n = db.scalar(select(func.count()).select_from(SyncedThought).where(SyncedThought.account_id == a.id))
-    return {"on": a.thought_sync_at is not None, "count": n}
+    return {"on": a.thought_sync_at is not None, "count": n, "ai_notes": a.ai_notes_at is not None}
 
 
 @router.put("/v0/sync")
@@ -71,6 +71,7 @@ def set_sync(body: SyncIn, ctx: AuthContext = Depends(get_auth), db: Session = D
     if not body.on:
         n = db.execute(delete(SyncedThought).where(SyncedThought.account_id == a.id)).rowcount
         a.thought_sync_at = None
+        a.ai_notes_at = None            # notes from AI apps need sync too
         audit(db, "sync.off", device_id=ctx.device.id, detail={"deleted": n})
     db.commit()
     return {"on": a.thought_sync_at is not None}
@@ -108,6 +109,47 @@ def put_thought(thought_id: str, body: ThoughtIn, ctx: AuthContext = Depends(get
     t.text, t.original, t.cleaned, t.result = body.text, body.original, body.cleaned, body.result
     db.commit()
     return {"ok": True}
+
+
+@router.put("/v0/sync/ai-notes")
+def set_ai_notes(body: SyncIn, ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> dict:
+    """ADR 0022: let connected AI apps add notes (MCP add_thought). Needs Sync Thoughts on."""
+    a = _account(ctx, db)
+    if body.on and a.thought_sync_at is None:
+        raise HTTPException(status_code=409, detail="sync_off")
+    if body.on != (a.ai_notes_at is not None):
+        a.ai_notes_at = utcnow() if body.on else None
+        audit(db, "ai_notes.on" if body.on else "ai_notes.off", device_id=ctx.device.id)
+        db.commit()
+    return {"ai_notes": a.ai_notes_at is not None}
+
+
+@router.get("/v0/thoughts/inbox")
+def inbox(ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> dict:
+    """Notes AI apps added that this account's phone hasn't taken in yet (oldest first)."""
+    a = _account(ctx, db)
+    rows = db.scalars(select(SyncedThought).where(SyncedThought.account_id == a.id, SyncedThought.origin.is_not(None),
+                                                  SyncedThought.pulled_at.is_(None))
+                      .order_by(SyncedThought.created_at).limit(50))
+    return {"thoughts": [{"thought_id": t.thought_id, "created_at": t.created_at.isoformat() + "Z",
+                          "text": t.text, "origin": t.origin} for t in rows]}
+
+
+class AckIn(BaseModel):
+    ids: list[str] = Field(max_length=50)
+
+
+@router.post("/v0/thoughts/inbox/ack")
+def inbox_ack(body: AckIn, ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> dict:
+    a = _account(ctx, db)
+    ids = [i.upper()[:36] for i in body.ids]
+    n = 0
+    for t in db.scalars(select(SyncedThought).where(SyncedThought.account_id == a.id,
+                                                    SyncedThought.thought_id.in_(ids))):
+        if t.pulled_at is None:
+            t.pulled_at, n = utcnow(), n + 1
+    db.commit()
+    return {"acked": n}
 
 
 @router.delete("/v0/thoughts/{thought_id}")

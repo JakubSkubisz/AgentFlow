@@ -135,6 +135,18 @@ final class Coordinator: ObservableObject {
         }
     }
 
+    /// An agent's answer arrived: tell the webhook, sync it, and (if chosen) save it to Notion.
+    private func answered(_ t: Thought) {
+        Webhooks.shared.agentResult(t, ok: true)
+        ThoughtSync.shared.changed(t)
+        if (t.destination == .claude || t.destination == .claudeCode) && Notion.shared.alsoAnswers && Notion.shared.ready {
+            Task {
+                let r = await Notion.shared.save(t)
+                if case .saved = r { append("notion: answer saved") }
+            }
+        }
+    }
+
     /// Call when the app comes to the foreground: the only moment iOS lets us (re)start the mic.
     func appBecameActive() {
         Webhooks.shared.kick()
@@ -372,8 +384,7 @@ final class Coordinator: ObservableObject {
                     t.costUSD = task.cost_usd
                     t.askStateRaw = "answered"
                     try? thoughts.save()
-                    Webhooks.shared.agentResult(t, ok: true)
-                    ThoughtSync.shared.changed(t)
+                    answered(t)
                     append("ask \(name): done in \(secs) s\(task.cost_usd.map { String(format: ", $%.3f", $0) } ?? "")")
                     link.send(["type": "answer", "text": String((task.summary ?? "Done").prefix(120))])
                     asking = nil
@@ -419,8 +430,7 @@ final class Coordinator: ObservableObject {
                 t.costUSD = a.costUSD
                 t.askStateRaw = "answered"
                 try? thoughts.save()
-                Webhooks.shared.agentResult(t, ok: true)
-                    ThoughtSync.shared.changed(t)
+                answered(t)
                 append("ask Claude: done in \(String(format: "%.1f", Date().timeIntervalSince(started))) s (your API key)")
                 link.send(["type": "answer", "text": String(a.watch.prefix(120))])
                 asking = nil

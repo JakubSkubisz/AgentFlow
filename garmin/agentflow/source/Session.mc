@@ -114,8 +114,8 @@ class Session {
         Nav.saved("Saved", "In Thoughts on your phone");
     }
 
-    // Review → Ask → agent chosen. Claude is real (Phase 3, ADR 0008): the phone sends
-    // the transcript and the answer comes back. Claude Code stays a preview until Phase 4.
+    // Review → Send to → destination chosen. The phone does the work and the result
+    // comes back: Claude (ADR 0008), Claude Code (ADR 0009), Type on Mac, Notion (ADR 0019).
     function ask(agentName) {
         var code = "Claude Code".equals(agentName);
         var mac = "Type on Mac".equals(agentName);    // Phase 2: dictate at the Mac's cursor
