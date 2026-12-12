@@ -41,9 +41,29 @@ The full evidence is in `docs/TECHNICAL_VALIDATION.md`: rows T1–T2, B0–B2, S
   - FR265S and FR970 screen sizes checked in the simulator only.
 - **Not yet on the user's watch:** the shrink-to-fit error text fix. The phone app's plain-language errors are installed, but the new wording hasn't been seen on the watch.
 
+- **Built and verified on hardware 2026-12-11/12** (TECHNICAL_VALIDATION AM-1, S2, H-1, TL-1):
+  - **Armed mode:** the iPhone mic runs in the background, so the watch works with the phone locked or another app open.
+    - On by default; the app arms itself whenever it opens.
+    - 0.5 s of pre-roll, kept only in memory.
+  - **Stable URL:** https://skubis-macbook-pro.tailc338d3.ts.net via Tailscale Funnel (ADR 0005). Security checks 20/20 on it.
+  - **Buzz patterns:** `Haptics.mc`, plus Settings → Test buzzes.
+  - **Thoughts library:** the iPhone app's "Thoughts" tab. On-phone only, no backend sync yet.
+
 ## 2. What the user wants next
 
-**Next: PhoneMic armed mode** (step 2 of the order in ADR 0003 / the 2026-12-11 offline notes). The iPhone app keeps the mic session running in the background, so CompanionProbe no longer has to stay on screen.
+Still owed by the user (armed mode endurance, ROADMAP ADR 0003 list):
+- 30–60 min locked: battery % before/after, then a watch recording.
+- A phone call, then a watch recording, then reopen the app (should re-arm).
+- Music playing while recording (optional).
+- Whether 2-short (ready) and 3-short (approval) buzzes are easy to tell apart.
+
+Next build steps, from the 2026-12-11 plan:
+1. **Thoughts library part 2:**
+   - offline queue: keep the clip until it uploads, bounded retries, "N waiting";
+   - sync with the backend;
+   - "save vs Ask" actions on the watch.
+2. **Live Activity** "Armed" badge on the lock screen. Needs a widget extension target.
+3. **Phase 2:** transcript cleanup, with the original kept separately.
 
 Options offered, which the user hasn't chosen yet:
 - **Hold-to-talk:** hold START to record, release to stop, like the Pebble Index 01 ring.
