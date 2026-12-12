@@ -423,6 +423,13 @@ final class Coordinator: ObservableObject {
         Notifier.clear(id: aid)
         Task {
             do { try await backend.decide(taskID: taskID, approvalID: aid, decision: decision, sure: sure) }
+            catch let e as APIError where e.status == 409 && e.body.contains("confirm_risky") {
+                // An older watch app skipped "Are you sure?": say so instead of waiting silently.
+                append("approval refused: risky command needs Are you sure? (old watch app?)")
+                link.send(["type": "step", "text": "Not run: update the watch app"])
+                Notifier.post(title: "Risky command not run",
+                              body: "It needs “Are you sure?” on the watch. Update the AgentFlow watch app.", id: aid)
+            }
             catch { append("approval send failed: \(error.localizedDescription)") }
         }
     }
