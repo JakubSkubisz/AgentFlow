@@ -304,6 +304,8 @@ def test_installer_config_keeps_settings_and_refuses_home(tmp_path, monkeypatch)
     assert c.claude_path == "/opt/claude" and set(c.projects) == {"old", "my-app"}
     assert (tmp_path / "bridge.toml.bak").read_text().startswith('server = "https://old.example"')
     assert list(setup.write_config(cfg, "https://new.example", [])) == ["old", "my-app"]   # keep folders
+    setup.write_config(cfg, "https://new.example", [], overrides={"dictation": False})
+    assert config.load(cfg).dictation is False and config.load(cfg).max_budget_usd == 2.5
     monkeypatch.setenv("HOME", str(tmp_path))
     with pytest.raises(ValueError):
         setup.write_config(cfg, "https://new.example", [tmp_path])
@@ -325,3 +327,20 @@ def test_pair_reports_the_code_to_the_installer(tmp_path):
                       client=httpx.Client(base_url="https://x", transport=httpx.MockTransport(handler)),
                       on_code=seen.append)
     assert ok and seen == ["654321"]
+
+
+def test_status_file_for_the_menu_bar_app(tmp_path, monkeypatch):
+    import json, os, stat
+    from agentflow_bridge import status
+    monkeypatch.setattr(status, "PATH", tmp_path / "status.json")
+    status.update(server="ok", folders=["sandbox"])
+    status.task_started({"id": "abcdef1234567890", "agent": "claude_code", "project": "sandbox"})
+    status.step("Running: ls")
+    status.approval("Run rm notes.txt")
+    s = json.loads((tmp_path / "status.json").read_text())
+    assert s["task"]["agent"] == "Claude Code" and s["task"]["step"] == "Running: ls"
+    assert s["task"]["approval"] == "Run rm notes.txt" and s["server"] == "ok"
+    assert stat.S_IMODE(os.stat(tmp_path / "status.json").st_mode) == 0o600
+    status.task_finished(True, "Deleted notes.txt")
+    s = json.loads((tmp_path / "status.json").read_text())
+    assert s["task"] is None and s["last_task"]["ok"] and s["last_task"]["project"] == "sandbox"

@@ -2,6 +2,7 @@
 
   python -m agentflow_bridge.setup config --server URL [--claude PATH] FOLDER...
   python -m agentflow_bridge.setup folders          list the configured folders
+  python -m agentflow_bridge.setup dictation on|off Type on Mac
   python -m agentflow_bridge.setup check            exit 0 if this Mac's token still works
   python -m agentflow_bridge.setup pair CODE_FILE   pair; the 6-digit code is written to CODE_FILE
 
@@ -58,7 +59,8 @@ def _toml_value(v) -> str:
     return f'"{s}"'
 
 
-def write_config(path: Path, server: str, folders: list[Path], claude_path: str | None = None) -> dict[str, Path]:
+def write_config(path: Path, server: str, folders: list[Path], claude_path: str | None = None,
+                 overrides: dict | None = None) -> dict[str, Path]:
     """No folders: keep the folders already configured."""
     if not server.startswith("https://"):
         raise ValueError("server must be https://")
@@ -75,6 +77,7 @@ def write_config(path: Path, server: str, folders: list[Path], claude_path: str 
     settings = {**DEFAULTS, **{k: old[k] for k in KEEP if k in old}}
     if claude_path:
         settings["claude_path"] = claude_path
+    settings.update(overrides or {})
     lines = ["# AgentFlow helper (docs/adr/0016-mac-helper-installer.md). Lives only on this Mac.",
              f"server = {_toml_value(server.rstrip('/'))}"]
     lines += [f"{k} = {_toml_value(v)}" for k, v in settings.items()]
@@ -114,6 +117,9 @@ def main(argv: list[str]) -> int:
         print(", ".join(names))
         return 0
     cfg = config.load()
+    if argv[:1] == ["dictation"] and argv[1:] in (["on"], ["off"]):
+        write_config(config.DEFAULT_PATH, cfg.server, [], overrides={"dictation": argv[1] == "on"})
+        return 0
     if argv[:1] == ["folders"]:
         print("\n".join(f"{n}: {p}" for n, p in cfg.projects.items()))
         return 0

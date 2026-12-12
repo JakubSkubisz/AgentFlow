@@ -59,4 +59,5 @@ class Server:
                 return st
 
     async def finish(self, task_id: str, **body: Any) -> None:
+        self.last_finish = body          # for the menu-bar status (status.py)
         await self._post(f"/v0/bridge/tasks/{task_id}/finish", body)

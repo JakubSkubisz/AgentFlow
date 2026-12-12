@@ -253,6 +253,7 @@ scripts/agentflow-admin.sh purge-stale
 - The user isn't a developer: give step-by-step physical instructions (which button, which file) and keep them short.
 
 
-## Mac helper installer (ADR 0016, 2026-12-12)
-- `scripts/build-mac-helper.sh <server>` builds `build/AgentFlow Helper Installer.app`. It replaces pair-mac.sh and run-bridge.sh for users.
-- Hardware test MH-1 pending: install on this Mac (keep the folders, pairing skipped), then Ask Claude Code from the watch, then Type on Mac (Accessibility).
+## AgentFlow for Mac, menu-bar app (ADR 0017, 2026-12-12)
+- `scripts/build-mac-app.sh <server>` builds `build/AgentFlow.app`, installed in /Applications. It runs the helper as a child process and is a login item. It replaces pair-mac.sh, run-bridge.sh and the ADR 0016 installer for users.
+- Developer scripts still work, but never run them alongside the app: the app refuses to start a second helper.
+- MH-2 pending: the panel, a live task, Type on Mac permissions, folder buttons.

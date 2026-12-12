@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-from . import claude_cli, dictate, fmt, hook
+from . import claude_cli, dictate, fmt, hook, status
 from .config import Config
 
 log = logging.getLogger("agentflow.bridge")
@@ -87,7 +87,11 @@ class TaskRun:
                 self.cancelled = True
                 return {"behavior": "deny", "message": "The task was cancelled."}
             log.info("task %s: approval %s requested (%s)", self.tid[:8], aid[:8], tool)
-            decision = await self.server.wait_approval(aid)
+            status.approval(title)
+            try:
+                decision = await self.server.wait_approval(aid)
+            finally:
+                status.approval(None)
             log.info("task %s: approval %s %s", self.tid[:8], aid[:8], decision)
             if decision == "allowed":
                 return {"behavior": "allow"}
@@ -157,6 +161,7 @@ class TaskRun:
         if now - self._last_step < STEP_EVERY_S:
             return
         self._last_step = now
+        status.step(fmt.progress_step(tool, inp))
         try:
             if await self.server.progress(self.tid, fmt.progress_step(tool, inp)) == "cancelled":
                 self.cancelled = True

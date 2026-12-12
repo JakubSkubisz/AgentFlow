@@ -1,6 +1,7 @@
 # ADR 0016: Mac installer for the helper (desktop bridge)
 
-- Status: accepted. The user asked "make a simple mac installer for the helper" on 2026-12-12.
+- Status: **superseded by ADR 0017** (menu-bar app), the same day. It was installed once on the user's Mac (12:36): it finished, and the LaunchAgent ran the helper. The app then took over.
+- Originally: accepted. The user asked "make a simple mac installer for the helper" on 2026-12-12.
 - Context: the Claude plan path (ADR 0009, 0010) needs the bridge running on the user's Mac. Until now
   that meant Terminal scripts (`pair-mac.sh`, `run-bridge.sh`), which a non-developer can't do.
 

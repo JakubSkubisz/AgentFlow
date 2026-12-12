@@ -1,0 +1,11 @@
+{
+  "/Users/skubi/AgentFlow/mac-app/Sources/AgentFlow/AgentFlowApp.swift" : {
+    "abi-baseline-json" : "/Users/skubi/AgentFlow/mac-app/.build/out/Intermediates.noindex/AgentFlow.build/Release/AgentFlow-p.build/Objects-normal/arm64/AgentFlow.abi.json",
+    "const-values" : "/Users/skubi/AgentFlow/mac-app/.build/out/Intermediates.noindex/AgentFlow.build/Release/AgentFlow-p.build/Objects-normal/arm64/AgentFlow-primary.swiftconstvalues",
+    "dependencies" : "/Users/skubi/AgentFlow/mac-app/.build/out/Intermediates.noindex/AgentFlow.build/Release/AgentFlow-p.build/Objects-normal/arm64/AgentFlow-primary.d",
+    "diagnostics" : "/Users/skubi/AgentFlow/mac-app/.build/out/Intermediates.noindex/AgentFlow.build/Release/AgentFlow-p.build/Objects-normal/arm64/AgentFlow-primary.dia",
+    "swiftdoc" : "/Users/skubi/AgentFlow/mac-app/.build/out/Intermediates.noindex/AgentFlow.build/Release/AgentFlow-p.build/Objects-normal/arm64/AgentFlow.swiftdoc",
+    "swiftmodule" : "/Users/skubi/AgentFlow/mac-app/.build/out/Intermediates.noindex/AgentFlow.build/Release/AgentFlow-p.build/Objects-normal/arm64/AgentFlow.swiftmodule",
+    "swiftsourceinfo" : "/Users/skubi/AgentFlow/mac-app/.build/out/Intermediates.noindex/AgentFlow.build/Release/AgentFlow-p.build/Objects-normal/arm64/AgentFlow.swiftsourceinfo"
+  }
+}
