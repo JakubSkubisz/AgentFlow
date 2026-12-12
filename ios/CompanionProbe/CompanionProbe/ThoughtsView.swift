@@ -7,7 +7,7 @@ struct ThoughtsView: View {
     @Environment(\.modelContext) private var context
     @EnvironmentObject private var c: Coordinator
     @Query(sort: \Thought.createdAt, order: .reverse) private var all: [Thought]
-    @State private var search = ""
+    @State private var search = DemoMode.search
     @State private var statusFilter: Thought.Status?
     @State private var destinationFilter: Thought.Destination?
 
@@ -47,7 +47,9 @@ struct ThoughtsView: View {
                     ContentUnavailableView.search(text: search)
                 }
             }
-            .searchable(text: $search, prompt: "Search thoughts")
+            .searchable(text: $search,
+                        placement: DemoMode.search.isEmpty ? .automatic : .navigationBarDrawer(displayMode: .always),
+                        prompt: "Search thoughts")
             .navigationTitle("Thoughts")
             .navigationDestination(for: Thought.self) { ThoughtDetailView(thought: $0) }
             .toolbar {
@@ -71,7 +73,7 @@ struct ThoughtsView: View {
                     if t.destination != .note { Text("· \(t.destination.label)") }
                     if t.status != .saved {
                         Text("· \(t.status.label)").foregroundStyle(t.status == .failed ? .red : .orange)
-                        if t.status == .waiting, t.attempts > 0 { Text("(\(t.attempts) tries)") }
+                        if t.status == .waiting, t.attempts > 0 { Text(t.attempts == 1 ? "(1 try)" : "(\(t.attempts) tries)") }
                     }
                 }
                 .font(.caption)
@@ -157,7 +159,7 @@ struct ThoughtDetailView: View {
                     dismiss()
                 } label: { Label("Delete from this phone", systemImage: "trash") }
             } footer: {
-                Text("Deleting removes it from this phone. The server's copy of the transcript is not touched yet; that comes with sync.")
+                Text("Deleting removes it from this phone. The server already erased its copy of the text once this phone received it.")
             }
         }
         .navigationTitle("Thought")

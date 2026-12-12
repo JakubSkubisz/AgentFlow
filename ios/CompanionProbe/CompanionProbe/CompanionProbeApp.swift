@@ -33,8 +33,11 @@ struct CompanionProbeApp: App {
 
     init() {
         // On-device store for the Thoughts library; falls back to memory only if the store can't open.
-        let c = (try? ModelContainer(for: Thought.self))
-            ?? (try! ModelContainer(for: Thought.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+        let memory = ModelConfiguration(isStoredInMemoryOnly: true)
+        let c = DemoMode.active
+            ? try! ModelContainer(for: Thought.self, configurations: memory)   // sample data only
+            : (try? ModelContainer(for: Thought.self)) ?? (try! ModelContainer(for: Thought.self, configurations: memory))
+        DemoMode.seed(c.mainContext)
         container = c
         _coordinator = StateObject(wrappedValue: Coordinator(thoughts: c.mainContext))
     }

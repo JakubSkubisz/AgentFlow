@@ -56,7 +56,7 @@ final class UploadQueue {
             }
         }
         monitor.start(queue: DispatchQueue(label: "agentflow.netmonitor"))
-        purge()
+        if !DemoMode.active { purge() }   // sample data must never touch real clips
     }
 
     // MARK: Public
@@ -121,6 +121,7 @@ final class UploadQueue {
     }
 
     private func drainDue() async {
+        if DemoMode.active { return }   // sample data: never upload
         for t in waiting() where (t.nextAttemptAt ?? .distantPast) <= Date() {
             _ = await attempt(t)
         }
