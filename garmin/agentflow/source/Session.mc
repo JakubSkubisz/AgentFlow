@@ -25,6 +25,7 @@ class Session {
     var recordStartedAt = 0;
     var stoppedAt = 0;
     var lastLatencyMs = -1;
+    var waiting = 0;    // captures waiting on the phone for signal
     var mic = null;
 
     hidden var _timer = null;
@@ -66,6 +67,27 @@ class Session {
         if (state == S_STARTING || state == S_RECORDING) { mic.cancel(); }
         state = S_IDLE;
         Nav.home();
+    }
+
+    // Review → Save (the default): the capture is already in Thoughts as a note.
+    function save() {
+        mic.choose("note");
+        state = S_IDLE;
+        transcript = "";
+        Haptics.play(Haptics.SAVED);
+        Nav.saved("Saved", "In Thoughts on your phone");
+    }
+
+    // Review → Ask → agent chosen.
+    function ask(agentName) {
+        mic.choose("Claude Code".equals(agentName) ? "claudeCode" : "claude");
+    }
+
+    // Review → Redo: drop this capture and record again.
+    function redo() {
+        mic.redo();
+        state = S_IDLE;
+        start();
     }
 
     function discard() {
@@ -112,6 +134,21 @@ class Session {
         state = S_REVIEW;
         Haptics.play(Haptics.READY);
         Nav.review();
+    }
+
+    // No signal: the phone keeps the capture and sends it later.
+    function onQueued() as Void {
+        if (state != S_PROCESSING && state != S_RECORDING) { return; }
+        _disarm();
+        state = S_IDLE;
+        transcript = "";
+        Haptics.play(Haptics.SAVED);
+        Nav.saved("Saved for later", "No signal. Sends when your phone is online.");
+    }
+
+    function onWaiting(n) as Void {
+        waiting = n;
+        Nav.refresh();
     }
 
     function onMicError(msg) as Void {

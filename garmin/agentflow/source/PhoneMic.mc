@@ -1,8 +1,11 @@
 // Mic source for watches without Audio.Capture (Track B): the iPhone
 // companion records with its microphone. Messages over Communications.transmit:
 //   watch -> phone: {"cmd" => "start" | "stop" | "cancel" | "ping", "t" => ms}
+//                   {"cmd" => "dest", "d" => "note" | "claude" | "claudeCode"}  (Review: Save / Ask)
+//                   {"cmd" => "redo"}  (Review: Redo, the phone drops the last thought)
 //   phone -> watch: {"type" => "state" | "transcript" | "error", "text" => String}
-// State texts the watch acts on: "recording", "transcribing".
+// State texts the watch acts on: "recording", "transcribing", "queued" (no signal:
+// the capture waits on the phone), "waiting" (with "n" => captures waiting).
 using Toybox.Communications;
 using Toybox.Lang;
 using Toybox.System;
@@ -31,6 +34,16 @@ class PhoneMic {
     function stop() { _send("stop"); }
     function cancel() { _send("cancel"); }
 
+    // Where the reviewed capture goes (ADR 0004). Failures are ignored: the
+    // capture is already saved on the phone as a note.
+    function choose(dest) {
+        Communications.transmit({ "cmd" => "dest", "d" => dest }, null, new QuietListener());
+    }
+
+    function redo() {
+        Communications.transmit({ "cmd" => "redo" }, null, new QuietListener());
+    }
+
     hidden function _send(cmd) {
         Communications.transmit({ "cmd" => cmd, "t" => System.getTimer() }, null, new PhoneMicListener(_session, cmd));
     }
@@ -45,13 +58,23 @@ class PhoneMic {
                 _session.onMicStarted();
             } else if ("transcribing".equals(text)) {
                 _session.onMicStopped();
+            } else if ("queued".equals(text)) {
+                _session.onQueued();
             }
+            var n = d["n"];
+            if (n instanceof Lang.Number) { _session.onWaiting(n); }
         } else if ("transcript".equals(type)) {
             _session.onTranscript(text instanceof Lang.String ? text : "");
         } else if ("error".equals(type)) {
             _session.onMicError(text instanceof Lang.String ? text : "Phone error");
         }
     }
+}
+
+class QuietListener extends Communications.ConnectionListener {
+    function initialize() { ConnectionListener.initialize(); }
+    function onComplete() {}
+    function onError() {}
 }
 
 class PhoneMicListener extends Communications.ConnectionListener {

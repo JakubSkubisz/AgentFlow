@@ -48,6 +48,8 @@ module Nav {
     function processing() { show(new ProcessingView(), new ProcessingDelegate()); }
     function review() { var v = new ReviewView(); show(v, new ReviewDelegate(v)); }
     function error() { var v = new ErrorView(); show(v, new ErrorDelegate(v)); }
+    function saved(title, sub) { show(new SavedView(title, sub), new SavedDelegate()); }
+    function ask(agentName) { session.ask(agentName); task(agentName, false); }
 
     function agents() { var v = new AgentView(); show(v, new AgentDelegate(v)); }
     function task(agentName, resumed) { var v = new TaskView(agentName, resumed); show(v, new TaskDelegate(v)); }

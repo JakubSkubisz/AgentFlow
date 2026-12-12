@@ -16,6 +16,7 @@ module Haptics {
     const LISTENING = [100];                       // mic is live, start talking
     const READY = [90, 150, 90];                   // transcript is ready to review
     const APPROVAL = [120, 150, 120, 150, 120];    // an agent needs your decision
+    const SAVED = [100];                           // kept in Thoughts
     const DONE = [450];                            // task finished
     const ERROR = [300, 180, 300];                 // something went wrong
 

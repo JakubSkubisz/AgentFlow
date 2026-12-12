@@ -5,6 +5,7 @@ import SwiftUI
 
 struct ThoughtsView: View {
     @Environment(\.modelContext) private var context
+    @EnvironmentObject private var c: Coordinator
     @Query(sort: \Thought.createdAt, order: .reverse) private var all: [Thought]
     @State private var search = ""
     @State private var statusFilter: Thought.Status?
@@ -23,6 +24,14 @@ struct ThoughtsView: View {
     var body: some View {
         NavigationStack {
             List {
+                if c.waitingCount > 0 {
+                    Section {
+                        Label("\(c.waitingCount) waiting to send. They upload by themselves when your phone is back online.",
+                              systemImage: "icloud.and.arrow.up")
+                            .foregroundStyle(.orange)
+                            .font(.subheadline)
+                    }
+                }
                 let pinned = filtered.filter(\.pinned)
                 let rest = filtered.filter { !$0.pinned }
                 if !pinned.isEmpty {
@@ -54,7 +63,7 @@ struct ThoughtsView: View {
     private func row(_ t: Thought) -> some View {
         NavigationLink(value: t) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(t.status == .transcribing && t.displayText.isEmpty ? "Transcribing…" : t.displayText)
+                Text(t.displayText.isEmpty ? (t.status == .waiting ? "Recording waiting to send…" : t.status == .failed ? "Not transcribed" : "Transcribing…") : t.displayText)
                     .lineLimit(3)
                     .foregroundStyle(t.status == .failed ? .secondary : .primary)
                 HStack(spacing: 6) {
@@ -62,6 +71,7 @@ struct ThoughtsView: View {
                     if t.destination != .note { Text("· \(t.destination.label)") }
                     if t.status != .saved {
                         Text("· \(t.status.label)").foregroundStyle(t.status == .failed ? .red : .orange)
+                        if t.status == .waiting, t.attempts > 0 { Text("(\(t.attempts) tries)") }
                     }
                 }
                 .font(.caption)
@@ -75,7 +85,7 @@ struct ThoughtsView: View {
             .tint(.orange)
         }
         .swipeActions(edge: .trailing) {
-            Button(role: .destructive) { context.delete(t) } label: { Label("Delete", systemImage: "trash") }
+            Button(role: .destructive) { c.queue.forget(t); context.delete(t); try? context.save() } label: { Label("Delete", systemImage: "trash") }
         }
     }
 
@@ -103,6 +113,7 @@ func exportMarkdown(_ thoughts: [Thought]) -> String {
 struct ThoughtDetailView: View {
     @Bindable var thought: Thought
     @Environment(\.modelContext) private var context
+    @EnvironmentObject private var c: Coordinator
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -117,8 +128,17 @@ struct ThoughtDetailView: View {
             if let r = thought.result, !r.isEmpty {
                 Section("Result") { Text(r).textSelection(.enabled) }
             }
-            if let e = thought.errorMessage, !e.isEmpty {
-                Section("Problem") { Text(e).foregroundStyle(.red) }
+            if let e = thought.errorMessage, !e.isEmpty, thought.status != .saved {
+                Section(thought.status == .waiting ? "Last try" : "Problem") {
+                    Text(e).foregroundStyle(thought.status == .waiting ? .orange : .red)
+                    if thought.status == .waiting, let next = thought.nextAttemptAt {
+                        Text("Next try \(next.formatted(date: .omitted, time: .shortened)), or as soon as the phone is back online.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if thought.status == .failed && c.queue.hasAudio(thought) {
+                        Button("Retry now") { c.queue.retry(thought) }
+                    }
+                }
             }
             Section("Details") {
                 LabeledContent("When", value: thought.createdAt.formatted(date: .complete, time: .shortened))
@@ -131,7 +151,9 @@ struct ThoughtDetailView: View {
             Section {
                 ShareLink(item: thought.markdown) { Label("Share", systemImage: "square.and.arrow.up") }
                 Button(role: .destructive) {
+                    c.queue.forget(thought)
                     context.delete(thought)
+                    try? context.save()
                     dismiss()
                 } label: { Label("Delete from this phone", systemImage: "trash") }
             } footer: {

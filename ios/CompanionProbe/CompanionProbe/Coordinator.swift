@@ -49,9 +49,14 @@ final class Coordinator: ObservableObject {
     private var stopRequestedAt: Date?
     /// Thoughts library (ADR 0004): every finished capture is saved here.
     private let thoughts: ModelContext
+    let queue: UploadQueue
+    /// The capture the watch is reviewing; Save / Ask / Redo apply to it.
+    private var lastThought: Thought?
+    @Published var waitingCount = 0
 
     init(thoughts: ModelContext) {
         self.thoughts = thoughts
+        queue = UploadQueue(context: thoughts, backend: backend)
         // A capture still "transcribing" at launch was cut off when the app last closed.
         let stuck = Thought.Status.transcribing.rawValue
         if let left = try? thoughts.fetch(FetchDescriptor<Thought>(predicate: #Predicate { $0.statusRaw == stuck })) {
@@ -63,6 +68,10 @@ final class Coordinator: ObservableObject {
         link.onStatus = { [weak self] s in Task { @MainActor in self?.watchStatus = s } }
         link.onMessage = { [weak self] m in Task { @MainActor in self?.handleWatch(m) } }
         link.restore()
+        queue.log = { [weak self] line in self?.append(line) }
+        queue.onWaitingChanged = { [weak self] n in self?.waitingChanged(n) }
+        waitingCount = queue.waitingCount
+        queue.kick()
         recorder.onAutoStop = { [weak self] in
             Task { @MainActor in self?.append("30 s limit reached"); self?.stop() }
         }
@@ -97,8 +106,15 @@ final class Coordinator: ObservableObject {
 
     /// Call when the app comes to the foreground: the only moment iOS lets us (re)start the mic.
     func appBecameActive() {
+        queue.kick()
+        link.send(["type": "state", "text": "waiting", "n": waitingCount])
         guard keepArmed, !armedMic.isArmed else { return }
         arm()
+    }
+
+    private func waitingChanged(_ n: Int) {
+        waitingCount = n
+        link.send(["type": "state", "text": "waiting", "n": n])
     }
 
     private func arm() {
@@ -159,7 +175,9 @@ final class Coordinator: ObservableObject {
         case "start": append("watch: start"); start()
         case "stop": append("watch: stop"); stop()
         case "cancel": append("watch: cancel"); cancelRecording()
-        case "ping": append("watch: ping"); link.send(["type": "state", "text": "pong"])
+        case "ping": append("watch: ping"); link.send(["type": "state", "text": "pong", "n": waitingCount])
+        case "dest": setDestination(m["d"] as? String)
+        case "redo": dropLastThought()
         default: append("watch: unknown message")
         }
     }
@@ -186,6 +204,24 @@ final class Coordinator: ObservableObject {
         } catch { reportError("Mic: \(error.localizedDescription)") }
     }
 
+    /// Review on the watch: Save (note) or Ask (an agent). Sending is still a preview until Phase 3.
+    private func setDestination(_ raw: String?) {
+        guard let t = lastThought, let raw, let d = Thought.Destination(rawValue: raw) else { return }
+        t.destination = d
+        try? thoughts.save()
+        append("watch: \(d == .note ? "saved as a note" : "ask \(d.label)")")
+    }
+
+    /// Review on the watch: Redo throws this capture away before recording again.
+    private func dropLastThought() {
+        guard let t = lastThought, t.status == .saved else { return }
+        queue.forget(t)
+        thoughts.delete(t)
+        try? thoughts.save()
+        lastThought = nil
+        append("watch: redo, last capture removed")
+    }
+
     /// Watch pressed Back while recording: stop and throw the audio away, no upload.
     private func cancelRecording() {
         guard isRecording else { return }
@@ -206,30 +242,23 @@ final class Coordinator: ObservableObject {
         let thought = Thought(source: "iPhone mic", durationSeconds: duration)
         thoughts.insert(thought)
         try? thoughts.save()
+        lastThought = thought
         Task {
-            do {
-                let r = try await backend.uploadAndTranscribe(audio, clientDuration: duration)
-                let text = r.transcript ?? ""
+            switch await queue.captureFinished(thought, audio: audio) {
+            case .transcript(let text):
                 lastTranscript = text
-                if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    thoughts.delete(thought)   // nothing was said: don't clutter the library
-                } else {
-                    thought.originalTranscript = text
-                    thought.serverRecordingID = r.id
-                    thought.status = .saved
-                }
-                try? thoughts.save()
+                if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lastThought = nil }
                 let ms = Int(Date().timeIntervalSince(stopRequestedAt ?? Date()) * 1000)
                 append("stop→transcript \(ms) ms")
                 // Keep watch messages small; the SDK asks for minimal message sizes.
                 link.send(["type": "transcript", "text": String(text.prefix(400))]) { [weak self] res in
                     Task { @MainActor in self?.append("sent to watch: \(res)") }
                 }
-            } catch {
-                thought.status = .failed
-                thought.errorMessage = Self.watchMessage(for: error)
-                try? thoughts.save()
-                reportError("Upload: \(error.localizedDescription)", watchText: Self.watchMessage(for: error))
+            case .queued:
+                append("No signal: capture kept on the phone, will send later")
+                link.send(["type": "state", "text": "queued", "n": queue.waitingCount])
+            case .failed(let message):
+                reportError("Upload failed: \(message)", watchText: message)
             }
         }
     }

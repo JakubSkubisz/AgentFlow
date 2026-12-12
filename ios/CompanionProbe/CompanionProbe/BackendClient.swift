@@ -43,10 +43,16 @@ final class BackendClient {
 
     struct Recording: Decodable { let id: String; let status: String; let transcript: String?; let duration_s: Double? }
 
-    func uploadAndTranscribe(_ audio: Data, clientDuration: TimeInterval) async throws -> Recording {
+    /// `idempotencyKey` must stay the same across retries of one capture: the server then
+    /// returns the same recording, so a retry never makes a duplicate, and one that already
+    /// finished comes straight back with its transcript.
+    func uploadAndTranscribe(_ audio: Data, clientDuration: TimeInterval,
+                             idempotencyKey: String = UUID().uuidString) async throws -> Recording {
         let rec: Recording = try await json("POST", "/v0/recordings", body: [
             "source": "phone", "container": "m4a", "codec": "aac", "sample_rate": 16000, "channels": 1,
-        ], extraHeaders: ["Idempotency-Key": UUID().uuidString])
+        ], extraHeaders: ["Idempotency-Key": idempotencyKey])
+        if rec.status == "completed" { return rec }
+        if rec.status == "failed" { throw APIError(status: 422, body: "transcription_failed") }
 
         var seq = 0
         var offset = 0

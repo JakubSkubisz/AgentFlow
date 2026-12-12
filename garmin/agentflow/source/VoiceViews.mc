@@ -24,6 +24,10 @@ class HomeView extends WatchUi.View {
         setY = h * 87 / 100;
         Theme.clear(dc);
         Theme.text(dc, cx, h * 15 / 100, Gfx.FONT_XTINY, "AgentFlow", Theme.MUTED);
+        var n = Nav.session.waiting;
+        if (n > 0) {
+            Theme.text(dc, cx, h * 23 / 100, Gfx.FONT_XTINY, n + " waiting to send", Theme.AMBER);
+        }
         dc.setColor(Theme.CORAL, Theme.CORAL);
         dc.fillCircle(cx, cy, btnR);
         Theme.mic(dc, cx, cy, btnR, Theme.FG);
@@ -173,8 +177,11 @@ class ProcessingDelegate extends WatchUi.BehaviorDelegate {
 
 // ---------- 4 Review ----------
 
+// Save (START, default) keeps it as a note in Thoughts; Ask (UP) picks an agent;
+// Redo (DOWN) drops it and records again (ADR 0004). Back also keeps it as a note.
 class ReviewView extends WatchUi.View {
-    var sendX = 0;
+    var saveX = 0;
+    var askX = 0;
     var redoX = 0;
     var btnY = 0;
     var btnW = 0;
@@ -186,16 +193,19 @@ class ReviewView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cx = w / 2;
-        btnW = w * 30 / 100;
-        btnY = h * 72 / 100;
-        sendX = cx - btnW / 2 - 6;
-        redoX = cx + btnW / 2 + 6;
+        btnW = w * 26 / 100;
+        var gap = w * 3 / 100;
+        btnY = h * 68 / 100;
+        saveX = cx - btnW - gap;
+        askX = cx;
+        redoX = cx + btnW + gap;
         Theme.clear(dc);
         Theme.text(dc, cx, h * 15 / 100, Gfx.FONT_XTINY, "You said", Theme.MUTED);
-        Theme.wrapped(dc, cx, h * 42 / 100, w * 80 / 100, h * 40 / 100, Gfx.FONT_TINY, Nav.session.transcript, Theme.FG);
-        Theme.pill(dc, sendX, btnY, btnW, BTN_H, Theme.GREEN, "Send", 0xEAF3DE);
+        Theme.wrapped(dc, cx, h * 40 / 100, w * 80 / 100, h * 36 / 100, Gfx.FONT_TINY, Nav.session.transcript, Theme.FG);
+        Theme.pill(dc, saveX, btnY, btnW, BTN_H, Theme.GREEN, "Save", 0xEAF3DE);
+        Theme.pill(dc, askX, btnY, btnW, BTN_H, Theme.PURPLE, "Ask", Theme.FG);
         Theme.pill(dc, redoX, btnY, btnW, BTN_H, Theme.SURFACE, "Redo", Theme.FG);
-        Theme.text(dc, cx, h * 84 / 100, Gfx.FONT_XTINY, "Down to redo", Theme.MUTED);
+        Theme.text(dc, cx, h * 81 / 100, Gfx.FONT_XTINY, "Up: ask · Down: redo", Theme.MUTED);
     }
 }
 
@@ -203,19 +213,65 @@ class ReviewDelegate extends WatchUi.BehaviorDelegate {
     hidden var _v;
     function initialize(v) { BehaviorDelegate.initialize(); _v = v; }
 
-    function onSelect() { Nav.agents(); return true; }
-    function onNextPage() { Nav.session.start(); return true; }
+    function onSelect() { Nav.session.save(); return true; }
+    function onPreviousPage() { Nav.agents(); return true; }
+    function onNextPage() { Nav.session.redo(); return true; }
     function onBack() { Nav.session.discard(); return true; }
 
     function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean {
         var p = evt.getCoordinates();
-        if (Theme.hit(p[0], p[1], _v.sendX, _v.btnY, _v.btnW, _v.BTN_H)) {
+        if (Theme.hit(p[0], p[1], _v.saveX, _v.btnY, _v.btnW, _v.BTN_H)) {
+            Nav.session.save();
+        } else if (Theme.hit(p[0], p[1], _v.askX, _v.btnY, _v.btnW, _v.BTN_H)) {
             Nav.agents();
         } else if (Theme.hit(p[0], p[1], _v.redoX, _v.btnY, _v.btnW, _v.BTN_H)) {
-            Nav.session.start();
+            Nav.session.redo();
         }
         return true;
     }
+}
+
+// ---------- Saved ----------
+// Short confirmation, then back to Home by itself.
+
+class SavedView extends WatchUi.View {
+    var title;
+    var sub;
+    hidden var _timer = null;
+
+    function initialize(t, s) {
+        View.initialize();
+        title = t;
+        sub = s;
+    }
+
+    function onShow() {
+        _timer = new Timer.Timer();
+        _timer.start(method(:onDone), 2500, false);
+    }
+
+    function onHide() {
+        if (_timer != null) { _timer.stop(); _timer = null; }
+    }
+
+    function onDone() as Void { Nav.home(); }
+
+    function onUpdate(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var cx = w / 2;
+        Theme.clear(dc);
+        Theme.check(dc, cx, h * 32 / 100, w * 10 / 100, Theme.GREEN_TEXT);
+        Theme.text(dc, cx, h * 53 / 100, Gfx.FONT_SMALL, title, Theme.FG);
+        Theme.wrapped(dc, cx, h * 69 / 100, w * 74 / 100, h * 22 / 100, Gfx.FONT_XTINY, sub, Theme.MUTED);
+    }
+}
+
+class SavedDelegate extends WatchUi.BehaviorDelegate {
+    function initialize() { BehaviorDelegate.initialize(); }
+    function onSelect() { Nav.home(); return true; }
+    function onBack() { Nav.home(); return true; }
+    function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean { Nav.home(); return true; }
 }
 
 // ---------- Error ----------

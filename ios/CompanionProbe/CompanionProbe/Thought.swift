@@ -6,12 +6,14 @@ import SwiftData
 @Model
 final class Thought {
     enum Status: String, Codable, CaseIterable {
+        case waiting        // no signal: the clip is kept on the phone until it uploads
         case transcribing   // audio uploaded, waiting for text
         case saved          // transcript stored
         case failed         // upload or transcription failed (see errorMessage)
 
         var label: String {
             switch self {
+            case .waiting: return "Waiting to send"
             case .transcribing: return "Transcribing"
             case .saved: return "Saved"
             case .failed: return "Failed"
@@ -49,6 +51,9 @@ final class Thought {
     var pinned: Bool
     /// The backend's recording id, for sync later.
     var serverRecordingID: String?
+    /// Offline queue (UploadQueue): upload attempts so far and when to try next.
+    var attempts: Int = 0
+    var nextAttemptAt: Date? = nil
 
     init(source: String, durationSeconds: Double) {
         id = UUID()

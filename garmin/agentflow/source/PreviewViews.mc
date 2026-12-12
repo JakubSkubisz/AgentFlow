@@ -45,14 +45,14 @@ class AgentDelegate extends WatchUi.BehaviorDelegate {
 
     function onNextPage() { _v.sel = (_v.sel + 1) % _v.AGENTS.size(); WatchUi.requestUpdate(); return true; }
     function onPreviousPage() { _v.sel = (_v.sel + _v.AGENTS.size() - 1) % _v.AGENTS.size(); WatchUi.requestUpdate(); return true; }
-    function onSelect() { Nav.task(_v.AGENTS[_v.sel], false); return true; }
+    function onSelect() { Nav.ask(_v.AGENTS[_v.sel]); return true; }
     function onBack() { Nav.review(); return true; }
 
     function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean {
         var p = evt.getCoordinates();
         for (var i = 0; i < _v.AGENTS.size(); i++) {
             if (Theme.hit(p[0], p[1], _v.cx, _v.rowY[i], _v.rowW, _v.ROW_H)) {
-                Nav.task(_v.AGENTS[i], false);
+                Nav.ask(_v.AGENTS[i]);
                 return true;
             }
         }
