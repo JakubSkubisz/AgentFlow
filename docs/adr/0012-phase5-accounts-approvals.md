@@ -98,4 +98,4 @@
   - the risk rules.
 - Bridge: 24/24 (*mock*), covering allow rules (with unsafe ones dropped), a blocked prompt stopping the
   task, `pair-mac` writing a private token, and rotation.
-- Hardware: pending (P5-1 sign-in and move, P5-2 devices, P5-3 risky + Always).
+- Hardware, 2026-12-12: **PASS** for P5-1 (sign-in and move), P5-2 (devices list), P5-3a (risky + Are you sure?, after the ask-rules fix) and P5-3b (Always). Still to try on hardware: removing a device and adding one by code, and real email (needs Resend).
