@@ -35,6 +35,8 @@ _ADDED_COLUMNS = {
     # Phase 4 (ADR 0009): Claude Code tasks run by the desktop bridge.
     # Phase 5 (ADR 0012): accounts.
     "devices": {"account_id": "VARCHAR(32)"},
+    # ADR 0020: opt-in Thought sync.
+    "accounts": {"thought_sync_at": "DATETIME"},
     "pairing_requests": {"kind": "VARCHAR(8) DEFAULT 'watch'", "account_id": "VARCHAR(32)"},
     "approvals": {"risky": "BOOLEAN DEFAULT 0"},
     "tasks": {"project": "VARCHAR(64)", "step": "VARCHAR(120)", "cost_usd": "FLOAT", "claimed_at": "DATETIME"},

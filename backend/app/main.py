@@ -2,14 +2,16 @@
 database and transcriber."""
 from __future__ import annotations
 
+import contextlib
 from typing import Optional
 
 from fastapi import FastAPI
 
 from .agents import Agent, make_agent
 from .agents.runner import TaskRunner
-from .api import accounts, bridge, devhooks, diagnostics, notion, pairing, recordings, tasks
+from .api import accounts, bridge, devhooks, diagnostics, mcp, notion, pairing, recordings, tasks
 from .config import Settings
+from . import mcp_app
 from . import logredact
 from .db import make_engine, make_sessionmaker
 from .security import RateLimiter
@@ -30,11 +32,26 @@ def create_app(
     if settings.database_url.startswith("sqlite:///./"):
         settings.data_dir.mkdir(parents=True, exist_ok=True)
 
-    app = FastAPI(title="AgentFlow", version="0.0.1", docs_url=None, redoc_url=None)
     engine = make_engine(settings.database_url)
+    sm = make_sessionmaker(engine)
+    mcp_server = mcp_asgi = mcp_provider = None
+    if settings.public_url:   # ADR 0020: MCP server for AI apps
+        mcp_server, mcp_asgi, mcp_provider = mcp_app.build(sm, settings.public_url)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app):
+        if mcp_server is None:
+            yield
+            return
+        async with mcp_server.session_manager.run():
+            yield
+
+    app = FastAPI(title="AgentFlow", version="0.0.1", docs_url=None, redoc_url=None, lifespan=lifespan)
     app.state.settings = settings
     app.state.engine = engine
-    app.state.sessionmaker = make_sessionmaker(engine)
+    app.state.sessionmaker = sm
+    app.state.mcp_provider = mcp_provider
+    app.state.mcp_code_limiter = RateLimiter(10, window_s=600)
     app.state.cleaner = cleaner if cleaner is not None else make_cleaner(
         settings.cleanup, settings.openai_api_key, settings.cleanup_model)
     app.state.transcriber = transcriber or make_transcriber(
@@ -62,4 +79,23 @@ def create_app(
     app.include_router(bridge.router)
     app.include_router(devhooks.router)
     app.include_router(notion.router)
+    app.include_router(mcp.router)
+    if mcp_asgi is not None:
+        # The SDK's app serves /mcp, /authorize, /token, /register, /revoke and the
+        # /.well-known metadata. Mounted last, so AgentFlow's own routes match first.
+        app.mount("/", https_only_asgi(mcp_asgi, settings.require_https))
     return app
+
+
+def https_only_asgi(inner, required: bool):
+    """Same rule as the rest of the API: only requests that came through the HTTPS tunnel."""
+    async def wrapped(scope, receive, send):
+        if required and scope["type"] == "http":
+            proto = dict(scope.get("headers") or []).get(b"x-forwarded-proto", b"").lower()
+            if proto != b"https":
+                await send({"type": "http.response.start", "status": 400,
+                            "headers": [(b"content-type", b"application/json")]})
+                await send({"type": "http.response.body", "body": b'{"detail":"https_required"}'})
+                return
+        await inner(scope, receive, send)
+    return wrapped

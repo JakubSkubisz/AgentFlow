@@ -8,6 +8,7 @@ from typing import Optional
 from sqlalchemy import (
     JSON,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     LargeBinary,
@@ -39,6 +40,8 @@ class Account(Base):
     email_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
     risky_mode: Mapped[str] = mapped_column(String(12), default="confirm")   # confirm | block
+    # Sync Thoughts (ADR 0020): when the user turned it on; None = off (the default).
+    thought_sync_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
 
 
 class EmailCode(Base):
@@ -200,3 +203,50 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(64))
     detail: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     ip: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+
+
+class SyncedThought(Base):
+    """A Thought the user chose to sync (ADR 0020, opt-in). Lets AI apps search it over MCP.
+    Deleted when the user deletes it on the phone, or all at once when sync is turned off."""
+
+    __tablename__ = "synced_thoughts"
+    __table_args__ = (UniqueConstraint("account_id", "thought_id"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    account_id: Mapped[str] = mapped_column(String(32), index=True)
+    thought_id: Mapped[str] = mapped_column(String(36))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, index=True)    # when it was said
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    source: Mapped[str] = mapped_column(String(32), default="")
+    duration_s: Mapped[float] = mapped_column(Float, default=0.0)
+    destination: Mapped[str] = mapped_column(String(16), default="note")
+    text: Mapped[str] = mapped_column(Text, default="")
+    original: Mapped[str] = mapped_column(Text, default="")
+    cleaned: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    result: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+
+class OAuthClient(Base):
+    """An AI app that registered itself for MCP sign-in (RFC 7591, ADR 0020)."""
+
+    __tablename__ = "oauth_clients"
+    client_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    info: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class OAuthToken(Base):
+    """MCP access and refresh tokens, stored hashed. One `family` per approval: a reused
+    (already rotated) refresh token revokes the whole family."""
+
+    __tablename__ = "oauth_tokens"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    kind: Mapped[str] = mapped_column(String(8))                  # access | refresh
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    client_id: Mapped[str] = mapped_column(String(64), index=True)
+    account_id: Mapped[str] = mapped_column(String(32), index=True)
+    family: Mapped[str] = mapped_column(String(32), index=True)
+    scopes: Mapped[str] = mapped_column(String(128))
+    resource: Mapped[str] = mapped_column(String(256))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime)
+    revoked_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)

@@ -71,3 +71,14 @@ Supported formats: `ogg/opus`, `wav/lpcm` (watch), `m4a/aac` (phone).
 - `POST /v0/integrations/notion/claim {handoff}` → `{access_token, refresh_token, workspace_name, workspace_id, bot_id}` (once, same device)
 - `POST /v0/integrations/notion/refresh {refresh_token}` → the same fields
 - Without `NOTION_CLIENT_ID` and `NOTION_CLIENT_SECRET`: 503 `notion_not_configured`.
+
+## MCP server and Sync Thoughts (ADR 0020)
+- AI apps: `POST /mcp` (Streamable HTTP; tools `search_thoughts`, `recent_thoughts`, `get_thought`), plus OAuth: `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource/mcp`.
+- Approval page: `GET /oauth/approve?req=…` shows a 6-digit code; `GET /oauth/approve/status?req=…`.
+- Phone (account scope):
+  - `GET|PUT /v0/sync {on}`
+  - `PUT|DELETE /v0/thoughts/{uuid}`
+  - `POST /v0/mcp/lookup {code}`
+  - `POST /v0/mcp/decide {approval_id, allow}`
+  - `GET /v0/mcp/apps`
+  - `DELETE /v0/mcp/apps/{client_id}`

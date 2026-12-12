@@ -89,7 +89,7 @@ struct ThoughtsView: View {
             .tint(.orange)
         }
         .swipeActions(edge: .trailing) {
-            Button(role: .destructive) { c.queue.forget(t); context.delete(t); try? context.save() } label: { Label("Delete", systemImage: "trash") }
+            Button(role: .destructive) { c.queue.forget(t); ThoughtSync.shared.deleted(t.id); context.delete(t); try? context.save() } label: { Label("Delete", systemImage: "trash") }
         }
     }
 
@@ -169,12 +169,13 @@ struct ThoughtDetailView: View {
                 ShareLink(item: thought.markdown) { Label("Share", systemImage: "square.and.arrow.up") }
                 Button(role: .destructive) {
                     c.queue.forget(thought)
+                    ThoughtSync.shared.deleted(thought.id)
                     context.delete(thought)
                     try? context.save()
                     dismiss()
                 } label: { Label("Delete from this phone", systemImage: "trash") }
             } footer: {
-                Text("Deleting removes it from this phone. The server already erased its copy of the text once this phone received it.")
+                Text(ThoughtSync.shared.on ? "Deleting removes it from this phone and from the synced copy on the server." : "Deleting removes it from this phone. The server already erased its copy of the text once this phone received it.")
             }
         }
         .navigationTitle("Thought")

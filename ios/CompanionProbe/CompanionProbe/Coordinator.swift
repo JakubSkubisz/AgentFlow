@@ -94,9 +94,12 @@ final class Coordinator: ObservableObject {
         queue.onWaitingChanged = { [weak self] n in self?.waitingChanged(n) }
         queue.onSavedLater = { t in
             Webhooks.shared.thoughtSaved(t)
+            ThoughtSync.shared.changed(t)
             if Notion.shared.alsoNotes && Notion.shared.ready { Task { _ = await Notion.shared.save(t) } }
         }
         Notion.shared.backend = backend
+        ThoughtSync.shared.backend = backend
+        ThoughtSync.shared.context = thoughts
         waitingCount = queue.waitingCount
         queue.kick()
         recorder.onAutoStop = { [weak self] in
@@ -136,6 +139,7 @@ final class Coordinator: ObservableObject {
     func appBecameActive() {
         Webhooks.shared.kick()
         Notion.shared.kick()
+        ThoughtSync.shared.kick()
         queue.kick()
         if waitingCount > 0 { sendWaiting(waitingCount, force: true) }
         guard keepArmed, !armedMic.isArmed else { return }
@@ -258,6 +262,7 @@ final class Coordinator: ObservableObject {
         try? thoughts.save()
         append("watch: \(d == .note ? "saved as a note" : "ask \(d.label)")")
         Webhooks.shared.thoughtSaved(t)
+        ThoughtSync.shared.changed(t)
         if d == .claude { askAgent(t, agent: "claude") }
         if d == .claudeCode { askAgent(t, agent: "claude_code") }
         if d == .mac { askAgent(t, agent: "dictate") }
@@ -271,6 +276,7 @@ final class Coordinator: ObservableObject {
             switch await Notion.shared.save(t) {
             case .saved:
                 t.result = "Saved to Notion"; t.askStateRaw = "answered"; try? thoughts.save()
+                ThoughtSync.shared.changed(t)
                 append("notion: page saved")
                 link.send(["type": "answer", "text": "Saved to Notion"])
             case .queued:
@@ -367,6 +373,7 @@ final class Coordinator: ObservableObject {
                     t.askStateRaw = "answered"
                     try? thoughts.save()
                     Webhooks.shared.agentResult(t, ok: true)
+                    ThoughtSync.shared.changed(t)
                     append("ask \(name): done in \(secs) s\(task.cost_usd.map { String(format: ", $%.3f", $0) } ?? "")")
                     link.send(["type": "answer", "text": String((task.summary ?? "Done").prefix(120))])
                     asking = nil
@@ -413,6 +420,7 @@ final class Coordinator: ObservableObject {
                 t.askStateRaw = "answered"
                 try? thoughts.save()
                 Webhooks.shared.agentResult(t, ok: true)
+                    ThoughtSync.shared.changed(t)
                 append("ask Claude: done in \(String(format: "%.1f", Date().timeIntervalSince(started))) s (your API key)")
                 link.send(["type": "answer", "text": String(a.watch.prefix(120))])
                 asking = nil
@@ -471,6 +479,7 @@ final class Coordinator: ObservableObject {
     private func dropLastThought() {
         guard let t = lastThought, t.status == .saved else { return }
         queue.forget(t)
+        ThoughtSync.shared.deleted(t.id)
         thoughts.delete(t)
         try? thoughts.save()
         lastThought = nil

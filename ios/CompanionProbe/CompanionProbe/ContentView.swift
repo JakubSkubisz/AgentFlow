@@ -45,10 +45,15 @@ struct ContentView: View {
                     } label: {
                         LabeledContent("Notion", value: Notion.shared.ready ? "On" : Notion.shared.connected ? "Pick a page" : "Off")
                     }
+                    NavigationLink {
+                        AIAppsView()
+                    } label: {
+                        LabeledContent("AI apps (MCP)", value: ThoughtSync.shared.on ? "Sync on" : "Sync off")
+                    }
                 } header: {
                     Text("Integrations")
                 } footer: {
-                    Text("Save to Notion, or send your thoughts and answers to Slack, Zapier, n8n or your own server.")
+                    Text("Save to Notion, let Claude or ChatGPT search your thoughts, or send them to Slack, Zapier, n8n or your own server.")
                 }
                 Section {
                     NavigationLink {

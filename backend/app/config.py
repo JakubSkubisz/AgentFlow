@@ -47,6 +47,9 @@ class Settings:
     notion_client_id: str = ""
     notion_client_secret: str = field(default="", repr=False)
     notion_redirect_uri: str = ""      # empty = https://<this host>/v0/integrations/notion/callback
+    # This server's public https address (ADR 0020): the MCP server and its OAuth issuer.
+    # Empty = no MCP server.
+    public_url: str = ""
     token_ttl_days: int = 30
     # Transcripts the phone never acknowledged are erased after this long (ADR 0007).
     transcript_retention_hours: int = 24
@@ -81,6 +84,7 @@ class Settings:
             notion_client_id=os.environ.get("NOTION_CLIENT_ID", "").strip(),
             notion_client_secret=os.environ.get("NOTION_CLIENT_SECRET", "").strip(),
             notion_redirect_uri=os.environ.get("AGENTFLOW_NOTION_REDIRECT_URI", "").strip(),
+            public_url=os.environ.get("AGENTFLOW_PUBLIC_URL", "").strip().rstrip("/"),
             token_ttl_days=int(os.environ.get("AGENTFLOW_TOKEN_TTL_DAYS", "30")),
             transcript_retention_hours=int(os.environ.get("AGENTFLOW_TRANSCRIPT_RETENTION_HOURS", "24")),
             agent=os.environ.get("AGENTFLOW_AGENT", "bridge"),

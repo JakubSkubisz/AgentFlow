@@ -173,3 +173,115 @@ struct NotionView: View {
         catch { problem = "Couldn't load Notion pages. Check your connection." }
     }
 }
+
+// Setup → Integrations → AI apps (ADR 0020): Sync Thoughts, the MCP address, approving a
+// connection with the code the AI app's sign-in page shows, and removing connected apps.
+struct AIAppsView: View {
+    @EnvironmentObject private var c: Coordinator
+    @ObservedObject private var sync = ThoughtSync.shared
+    @State private var confirmOff = false
+    @State private var working = false
+    @State private var code = ""
+    @State private var pending: BackendClient.MCPApproval?
+    @State private var apps: [BackendClient.MCPApp] = []
+    @State private var problem: String?
+    @State private var copied = false
+
+    private var address: String { (c.backend.baseURL?.absoluteString ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/mcp" }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Sync Thoughts", isOn: Binding(get: { sync.on }, set: { want in
+                    if want { Task { working = true; await sync.setOn(true); working = false } }
+                    else { confirmOff = true }
+                }))
+                .disabled(working)
+                if let p = sync.progress, sync.on { Text(p).font(.footnote).foregroundStyle(.secondary) }
+                if let e = sync.lastError { Text(e).font(.footnote).foregroundStyle(.orange) }
+            } footer: {
+                Text("Off by default. When on, your saved thoughts and agents' answers are copied to the AgentFlow server so AI apps you connect below can search them. Turning it off deletes every copy from the server. Thoughts stay on this phone either way.")
+            }
+
+            Section {
+                Text(address).font(.footnote.monospaced()).textSelection(.enabled)
+                Button(copied ? "Copied" : "Copy address") { UIPasteboard.general.string = address; copied = true }
+            } header: {
+                Text("MCP server address")
+            } footer: {
+                Text("Claude: Settings → Connectors → Add custom connector, paste this address. Claude Code: claude mcp add --transport http agentflow <address>. ChatGPT: Settings → Connectors (Business and Enterprise plans). The app then shows a 6-digit code: enter it below.")
+            }
+
+            Section("Approve a connection") {
+                if let p = pending {
+                    Text("**\(p.client_name)** (\(p.redirect_host)) wants to read the thoughts you sync to AgentFlow. It can't change or delete anything.")
+                    if !p.sync_on { Text("Sync Thoughts is off, so it will find nothing until you turn it on.").font(.footnote).foregroundStyle(.orange) }
+                    Button("Allow") { Task { await decide(true) } }.disabled(working)
+                    Button("Don't allow", role: .destructive) { Task { await decide(false) } }.disabled(working)
+                } else {
+                    TextField("6-digit code", text: $code).keyboardType(.numberPad)
+                        .onChange(of: code) { _, v in code = String(v.filter(\.isNumber).prefix(6)) }
+                    Button("Continue") { Task { await lookup() } }.disabled(code.count != 6 || working)
+                }
+            }
+
+            Section {
+                if apps.isEmpty { Text("None yet").foregroundStyle(.secondary) }
+                ForEach(apps) { a in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(a.name)
+                            Text("Connected \(String(a.connected.prefix(10)))").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Remove", role: .destructive) { Task { await remove(a) } }.buttonStyle(.borderless)
+                    }
+                }
+            } header: {
+                Text("Connected AI apps")
+            } footer: {
+                Text("Removing an app signs it out at once. It would need your approval again.")
+            }
+            if let problem { Section { Text(problem).foregroundStyle(.red) } }
+        }
+        .navigationTitle("AI apps")
+        .task { await sync.refresh(); await loadApps() }
+        .refreshable { await sync.refresh(); await loadApps() }
+        .confirmationDialog("Turn off Sync Thoughts?", isPresented: $confirmOff, titleVisibility: .visible) {
+            Button("Turn off and delete from server", role: .destructive) {
+                Task { working = true; await sync.setOn(false); working = false }
+            }
+        } message: {
+            Text("Every synced thought is deleted from the AgentFlow server. Connected AI apps will find nothing. Your thoughts stay on this phone.")
+        }
+    }
+
+    private func lookup() async {
+        working = true; problem = nil
+        defer { working = false }
+        do { pending = try await c.backend.mcpLookup(code) }
+        catch let e as APIError where e.status == 404 { problem = "No sign-in is waiting with that code. Check it, or start again from the AI app." }
+        catch let e as APIError where e.status == 429 { problem = "Too many tries. Wait a few minutes." }
+        catch let e as APIError where e.status == 403 { problem = "Sign in with your email first (Setup → Account)." }
+        catch { problem = "Couldn't reach the server." }
+    }
+
+    private func decide(_ allow: Bool) async {
+        guard let p = pending else { return }
+        working = true; problem = nil
+        defer { working = false }
+        do {
+            try await c.backend.mcpDecide(p.approval_id, allow: allow)
+            pending = nil; code = ""
+            problem = nil
+            if allow { try? await Task.sleep(for: .seconds(4)); await loadApps() }
+        } catch { problem = "That request expired. Start again from the AI app." ; pending = nil }
+    }
+
+    private func loadApps() async { apps = (try? await c.backend.mcpApps()) ?? apps }
+
+    private func remove(_ a: BackendClient.MCPApp) async {
+        do { try await c.backend.mcpRemove(a.client_id); await loadApps() }
+        catch { problem = "Couldn't remove it. Try again." }
+    }
+}
