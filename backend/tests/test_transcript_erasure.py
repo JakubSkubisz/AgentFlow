@@ -66,3 +66,8 @@ def test_retention_safety_net(client, auth, app):
         assert purge_old_transcripts(db, 24) == 1
         assert db.get(Recording, old).transcript_raw is None
         assert db.get(Recording, fresh).transcript_raw == "[MOCK] hello watch"
+
+
+def test_sqlite_secure_delete_on(app):
+    with app.state.engine.connect() as conn:
+        assert conn.exec_driver_sql("PRAGMA secure_delete").scalar() == 1

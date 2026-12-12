@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 
@@ -16,6 +16,12 @@ def make_engine(url: str) -> Engine:
 
             kwargs["poolclass"] = StaticPool
     engine = create_engine(url, **kwargs)
+    if url.startswith("sqlite"):
+        # Erased transcripts and deleted audio chunks are overwritten with zeros,
+        # not left in the file's free pages (ADR 0007).
+        @event.listens_for(engine, "connect")
+        def _secure_delete(dbapi_conn, _record):
+            dbapi_conn.execute("PRAGMA secure_delete = ON")
     Base.metadata.create_all(engine)
     _add_missing_columns(engine)
     return engine

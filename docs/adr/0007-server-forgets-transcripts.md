@@ -18,6 +18,9 @@
   - If a late retry finds a recording whose text is already erased (`transcript_erased: true`), the phone re-uploads its clip as a new recording.
 - **Thoughts are not synced to the backend for now.** If sync comes, it is opt-in, ideally end-to-end encrypted.
 
+- **Secure delete:** SQLite runs with `PRAGMA secure_delete = ON`, so erased text and deleted audio chunks are overwritten with zeros rather than left in free pages.
+- **Existing data:** at the user's request (2026-12-12), all 46 transcripts from earlier testing were erased at once with `scripts/agentflow-admin.sh purge-transcripts 0`. Afterwards, no transcript text remained in the database file.
+
 ## Consequences
 - The server holds no long-term record of what users said. Audio was already deleted after transcription.
 - The admin `recordings` command shows `null` transcripts for erased rows.

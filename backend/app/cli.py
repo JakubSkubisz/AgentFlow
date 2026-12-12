@@ -4,6 +4,7 @@
   devices                 list devices
   revoke <device_id>      revoke a device and all its tokens
   purge-stale [minutes]   delete raw chunks of unfinished recordings (default 60)
+  purge-transcripts [h]   erase transcript text older than h hours (default: retention setting; 0 = all)
   recordings [n]          show the latest recordings (validation evidence)
   reports [n]             show the latest watch diagnostic reports
 """
@@ -58,6 +59,12 @@ def main(argv: list) -> int:
         audit(db, "chunks.purged", detail={"recordings": len(stale)})
         db.commit()
         print(f"purged raw chunks of {len(stale)} recording(s)")
+        return 0
+    if cmd == "purge-transcripts":
+        from .api.recordings import purge_old_transcripts
+        hours = int(args[0]) if args else settings.transcript_retention_hours
+        n = purge_old_transcripts(db, hours)
+        print(f"erased transcript text of {n} recording(s)")
         return 0
     if cmd == "reports":
         n = int(args[0]) if args else 10
