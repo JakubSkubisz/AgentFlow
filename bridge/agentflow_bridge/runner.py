@@ -36,6 +36,16 @@ watch as a short line for Allow / Deny, so keep commands focused and well descri
 Stay inside the current folder. When you finish, reply with a brief report, and make its \
 last line exactly "Summary: " followed by at most 10 words for the watch screen."""
 
+# Ask Claude (ADR 0010): a plain question, no tools, structured answer for watch + phone.
+ASK_PROMPT = """The user spoke this question into their Garmin watch; it is a speech-to-text \
+transcript that may contain small recognition errors. Answer it. watch: the answer in at most \
+12 words for a small watch screen. answer: the full answer in Markdown, concise. You cannot \
+take actions; if asked to, say what the user could do."""
+ASK_SCHEMA = {"type": "object", "properties": {"watch": {"type": "string"}, "answer": {"type": "string"}},
+              "required": ["watch", "answer"], "additionalProperties": False}
+ASK_BUDGET_USD = 0.25
+ASK_TIMEOUT_S = 120
+
 TOOLS = "Read,Edit,Write,Glob,Grep,Bash"
 # Never allowed, whatever the user taps (deny rules come before every other check).
 DENY_RULES = ["Bash(sudo *)", "Bash(git push *)", "Bash(rm -rf /*)", "Bash(curl * | sh*)"]
@@ -55,6 +65,7 @@ class TaskRun:
         self._last_step = 0.0
         self._ask_lock = asyncio.Lock()   # one prompt on the watch at a time
         self._proc: Optional[asyncio.subprocess.Process] = None
+        self.ask = task.get("agent") == "claude"     # Ask Claude, not a Claude Code task
 
     # -- permission prompts (from hook.py) --------------------------------------------
 
@@ -96,6 +107,15 @@ class TaskRun:
                 pass
 
     # -- the Claude Code process -------------------------------------------------------
+
+    def ask_args(self) -> list[str]:
+        a = [str(self.claude), "-p", "--output-format", "stream-json", "--verbose", "--restricted",
+             "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--max-turns", "3",
+             "--max-budget-usd", f"{ASK_BUDGET_USD:g}", "--effort", "low",
+             "--system-prompt", ASK_PROMPT, "--json-schema", json.dumps(ASK_SCHEMA)]
+        if self.cfg.model:
+            a += ["--model", self.cfg.model]
+        return a
 
     def args(self, sock: str) -> list[str]:
         hook_cmd = f"{shlex.quote(sys.executable)} {shlex.quote(hook.__file__)} {shlex.quote(sock)}"
@@ -171,28 +191,30 @@ class TaskRun:
         return result, await err_task
 
     async def run(self) -> None:
-        cwd = self.cfg.projects.get(self.task.get("project") or "")
+        tmp = tempfile.mkdtemp(prefix="af-")          # mode 0700: only this user
+        cwd = Path(tmp) if self.ask else self.cfg.projects.get(self.task.get("project") or "")
         if cwd is None:
+            shutil.rmtree(tmp, ignore_errors=True)
             await self.server.finish(self.tid, ok=False, error="That folder isn't allowed on the Mac.")
             return
         self.claude = self.claude or claude_cli.find(self.cfg.claude_path)
         if self.claude is None:
             log.warning("task %s: %s", self.tid[:8], claude_cli.INSTALL_HINT)
+            shutil.rmtree(tmp, ignore_errors=True)
             await self.server.finish(self.tid, ok=False, error="Claude Code isn't installed on the Mac.")
             return
-        tmp = tempfile.mkdtemp(prefix="af-")          # mode 0700: only this user
         sock = os.path.join(tmp, "s")
         relay = await asyncio.start_unix_server(self._on_hook, path=sock)
         result: Optional[dict] = None
         err = ""
         try:
             self._proc = await asyncio.create_subprocess_exec(
-                *self.args(sock), cwd=str(cwd), stdin=asyncio.subprocess.PIPE,
+                *(self.ask_args() if self.ask else self.args(sock)), cwd=str(cwd), stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, limit=LINE_LIMIT)
             self._proc.stdin.write(self.task["prompt"].encode())   # stdin: never parsed as flags
             await self._proc.stdin.drain()
             self._proc.stdin.close()
-            async with asyncio.timeout(self.cfg.task_timeout_s):
+            async with asyncio.timeout(ASK_TIMEOUT_S if self.ask else self.cfg.task_timeout_s):
                 result, err = await self._read(self._proc)
         except TimeoutError:
             await self._end()
@@ -222,7 +244,7 @@ class TaskRun:
             sub = (r or {}).get("subtype", "")
             reasons = {
                 "error_max_turns": "Stopped: too many steps.",
-                "error_max_budget_usd": f"Stopped at the ${self.cfg.max_budget_usd:g} limit.",
+                "error_max_budget_usd": f"Stopped at the ${ASK_BUDGET_USD if self.ask else self.cfg.max_budget_usd:g} limit.",
             }
             err = reasons.get(sub, "Claude Code stopped with an error.")
             blob = (text + " " + stderr).lower()
@@ -232,6 +254,11 @@ class TaskRun:
                 log.warning("task %s: no result; stderr: %s", self.tid[:8], fmt.clip(stderr, 300))
                 err = "Claude Code stopped without a result."
             await self.server.finish(self.tid, ok=False, error=err, **done)
+            return
+        so = r.get("structured_output")
+        if self.ask and isinstance(so, dict) and so.get("answer"):
+            await self.server.finish(self.tid, ok=True, summary=fmt.clip(so.get("watch") or so["answer"], 90),
+                                     answer=so["answer"], **done)
             return
         summary, answer = fmt.split_summary(text)
         await self.server.finish(self.tid, ok=True, summary=summary, answer=answer, **done)

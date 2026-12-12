@@ -5,7 +5,8 @@ only the bridge:run scope, and runs claimed tasks with the Claude Agent SDK insi
 folders that only the Mac's own allowlist names.
 
   POST /v0/bridge/heartbeat                 {"projects": [names]}  -> online for 60 s
-  POST /v0/bridge/claim                     long-poll: next queued claude_code task, or 204
+  POST /v0/bridge/claim                     long-poll: next queued claude_code task (and Ask
+                                            Claude when AGENTFLOW_AGENT=bridge), or 204
   GET  /v0/bridge/tasks/{id}                status (the bridge stops on cancel)
   POST /v0/bridge/tasks/{id}/progress       {"step": str}
   POST /v0/bridge/tasks/{id}/approvals      {"tool", "title", "detail"} -> approval
@@ -79,7 +80,8 @@ def _bridge(ctx: AuthContext) -> AuthContext:
 
 def _task(db: Session, task_id: str) -> Task:
     t = db.get(Task, task_id)
-    if t is None or t.agent != "claude_code":
+    # The bridge only sees Claude Code tasks and the Ask Claude tasks it claimed itself.
+    if t is None or not (t.agent == "claude_code" or t.claimed_at is not None):
         raise HTTPException(status_code=404, detail="not_found")
     return t
 
@@ -105,13 +107,14 @@ def claim(request: Request, ctx: AuthContext = Depends(get_auth)):
     while True:
         bridge.beat(bridge.projects)   # a waiting bridge is online
         with sm() as db:
-            t = db.scalar(select(Task).where(Task.agent == "claude_code", Task.status == TaskState.QUEUED.value)
+            agents = ["claude_code", "claude"] if request.app.state.settings.agent == "bridge" else ["claude_code"]
+            t = db.scalar(select(Task).where(Task.agent.in_(agents), Task.status == TaskState.QUEUED.value)
                           .order_by(Task.created_at).limit(1))
             if t is not None:
                 t.status, t.claimed_at, t.started_at = TaskState.RUNNING.value, utcnow(), utcnow()
                 audit(db, "task.claimed", device_id=ctx.device.id, detail={"task_id": t.id, "project": t.project})
                 db.commit()
-                return {"id": t.id, "prompt": t.prompt, "project": t.project}
+                return {"id": t.id, "agent": t.agent, "prompt": t.prompt, "project": t.project}
         if time.monotonic() >= deadline:
             return Response(status_code=204)
         time.sleep(0.3)
@@ -187,13 +190,13 @@ def finish(task_id: str, body: FinishIn, ctx: AuthContext = Depends(get_auth),
     t = _task(db, task_id)
     if t.status in TERMINAL_STATES:
         return _status(t)   # cancelled meanwhile: drop the result
-    t.finished_at, t.cost_usd, t.model, t.provider = utcnow(), body.cost_usd, body.model, "claude-agent-sdk"
+    t.finished_at, t.cost_usd, t.model, t.provider = utcnow(), body.cost_usd, body.model, "users-claude-code"
     if body.ok:
         t.status = TaskState.COMPLETED.value
         t.answer = body.answer or body.summary
         t.summary = watch_clip(body.summary or body.answer or "Done")
         audit(db, "task.completed", device_id=t.device_id,
-              detail={"task_id": t.id, "provider": "claude-agent-sdk", "model": body.model,
+              detail={"task_id": t.id, "provider": "users-claude-code", "model": body.model,
                       "cost_usd": body.cost_usd, "answer_chars": len(t.answer)})
     else:
         t.status, t.error = TaskState.FAILED.value, (body.error or "Claude Code stopped.")[:300]

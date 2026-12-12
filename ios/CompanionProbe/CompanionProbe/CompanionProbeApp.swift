@@ -51,6 +51,11 @@ struct CompanionProbeApp: App {
                     .tabItem { Label("Setup", systemImage: "gearshape") }
             }
             .environmentObject(coordinator)
+            .fullScreenCover(isPresented: Binding(
+                get: { coordinator.claudeAccess == nil && !DemoMode.active }, set: { _ in })) {
+                ClaudeOnboardingView { }
+                    .environmentObject(coordinator)
+            }
             .onOpenURL { url in coordinator.handleOpenURL(url) }
         }
         .modelContainer(container)

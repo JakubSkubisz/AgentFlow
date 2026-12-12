@@ -129,10 +129,12 @@ def create(
         raise HTTPException(status_code=429, detail="task_rate_limited")
 
     project = None
-    if body.agent == "claude_code":
+    via_bridge = body.agent == "claude_code" or settings.agent == "bridge"
+    if via_bridge:
         bridge = request.app.state.bridge
         if not bridge.online(settings.limits.bridge_offline_after_s):
             raise HTTPException(status_code=503, detail="mac_offline")
+    if body.agent == "claude_code":
         project = body.project or (bridge.projects[0] if bridge.projects else None)
         if project is None or project not in bridge.projects:
             raise HTTPException(status_code=422, detail="unknown_project")
@@ -144,9 +146,9 @@ def create(
           detail={"task_id": t.id, "agent": body.agent, "prompt_chars": len(prompt),
                   "recording_id": body.recording_id})
     db.commit()
-    if body.agent == "claude":
+    if not via_bridge:
         request.app.state.task_runner.submit(t.id)
-    # claude_code tasks wait for the desktop bridge to claim them (api/bridge.py).
+    # Otherwise the task waits for the user's desktop bridge to claim it (api/bridge.py).
     return _view(t)
 
 

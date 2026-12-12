@@ -149,6 +149,22 @@ def test_unknown_folder(cfg, monkeypatch, tmp_path):
     assert s.finished["error"] == "That folder isn't allowed on the Mac."
 
 
+def test_ask_claude_on_users_plan(cfg, monkeypatch, tmp_path):
+    """ADR 0010: quick questions run in the user's Claude Code with no tools and no folder."""
+    s = FakeServer()
+    run(cfg, s, monkeypatch, tmp_path,
+        {"result": {"subtype": "success", "is_error": False, "total_cost_usd": 0.016, "result": "{}",
+                    "structured_output": {"watch": "6 minutes, then ice water.", "answer": "About **6 minutes**."}}},
+        task={"id": "ask00001", "agent": "claude", "prompt": "boil an egg?", "project": None})
+    assert s.finished == {"ok": True, "summary": "6 minutes, then ice water.", "answer": "About **6 minutes**.",
+                          "cost_usd": 0.016, "model": "claude-test"}
+    rec = recorded(tmp_path)
+    a = rec["args"]
+    assert rec["prompt"] == "boil an egg?"
+    assert a[a.index("--tools") + 1] == "" and "--restricted" in a and "--settings" not in a
+    assert "--json-schema" in a and a[a.index("--max-budget-usd") + 1] == "0.25"
+
+
 def test_hook_fails_closed(monkeypatch, capsys):
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"tool_name": "Bash", "tool_input": BASH})))
     hook.main(["hook.py", "/nonexistent/socket"])

@@ -38,6 +38,14 @@ final class Coordinator: ObservableObject {
     @Published var isArmed = false
     @Published var armNote = ""
     @Published var lastTranscript = ""
+    /// How this user reaches Claude (ADR 0010); nil until chosen in onboarding.
+    @Published var claudeAccess: ClaudeAccess? = ClaudeAccess.current
+
+    func setClaudeAccess(_ a: ClaudeAccess?) {
+        ClaudeAccess.current = a
+        claudeAccess = a
+        append("claude access: \(a?.rawValue ?? "not set")")
+    }
     @Published var log: [String] = []
 
     private let link = WatchLink()
@@ -245,6 +253,7 @@ final class Coordinator: ObservableObject {
     private var asking: (thought: Thought, taskID: String?)?
     private var askCancelled = false
     private var shownApprovalID: String?
+    private var directAsk: Task<Void, Never>?
 
     /// Sends the transcript, exactly as spoken, to an agent through the server and relays
     /// what comes back: progress and permission prompts (Claude Code) to the watch, the
@@ -256,6 +265,16 @@ final class Coordinator: ObservableObject {
         let prompt = t.originalTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard asking == nil else { askFailed(t, "Already asking. Wait for the answer.", log: "ask: busy"); return }
         guard !prompt.isEmpty else { askFailed(t, "Nothing to ask.", log: "ask: empty transcript"); return }
+        if !code {
+            switch claudeAccess {
+            case nil:
+                askFailed(t, "Choose how to use Claude in the phone's Setup.", log: "ask: claude access not set"); return
+            case .apiKey:
+                askDirect(t, prompt: prompt); return
+            case .plan:
+                break   // through the server to Claude Code on the user's Mac
+            }
+        }
         asking = (t, nil)
         askCancelled = false
         shownApprovalID = nil
@@ -332,6 +351,37 @@ final class Coordinator: ObservableObject {
         }
     }
 
+    /// Ask Claude with the user's own API key, straight from this iPhone (ADR 0010).
+    private func askDirect(_ t: Thought, prompt: String) {
+        guard let key = APIKeyStore.load() else {
+            askFailed(t, "No API key saved. Add one in the phone's Setup.", log: "ask: no api key"); return
+        }
+        asking = (t, nil)
+        askCancelled = false
+        t.askStateRaw = "asking"; t.askError = nil; t.result = nil
+        try? thoughts.save()
+        let started = Date()
+        append("ask Claude: direct with your API key")
+        directAsk = Task {
+            do {
+                let a = try await DirectClaude.ask(prompt, key: key)
+                if askCancelled || Task.isCancelled { return }
+                t.result = a.answer
+                t.answerModel = a.model
+                t.costUSD = a.costUSD
+                t.askStateRaw = "answered"
+                try? thoughts.save()
+                append("ask Claude: done in \(String(format: "%.1f", Date().timeIntervalSince(started))) s (your API key)")
+                link.send(["type": "answer", "text": String(a.watch.prefix(120))])
+                asking = nil
+            } catch {
+                if askCancelled || Task.isCancelled { return }
+                let text = (error as? DirectClaude.Failure)?.message ?? "Couldn't reach Claude. Check your connection."
+                askFailed(t, text, log: "ask direct: \(text)")
+            }
+        }
+    }
+
     private func askFailed(_ t: Thought, _ text: String, log: String) {
         t.askStateRaw = "failed"; t.askError = text
         try? thoughts.save()
@@ -345,6 +395,7 @@ final class Coordinator: ObservableObject {
         guard let a = asking else { return }
         askCancelled = true
         asking = nil
+        directAsk?.cancel(); directAsk = nil
         a.thought.askStateRaw = "cancelled"
         try? thoughts.save()
         append("watch: ask cancelled")

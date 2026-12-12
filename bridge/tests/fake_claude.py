@@ -11,8 +11,9 @@ args = sys.argv[1:]
 prompt = sys.stdin.read()
 with open(os.environ["FAKE_RECORD"], "w") as f:
     json.dump({"args": args, "prompt": prompt}, f)
-settings = json.loads(args[args.index("--settings") + 1])
-hook_cmd = settings["hooks"]["PermissionRequest"][0]["hooks"][0]["command"]
+settings = json.loads(args[args.index("--settings") + 1]) if "--settings" in args else {}
+hooks = settings.get("hooks", {}).get("PermissionRequest") or [{"hooks": [{"command": "false"}]}]
+hook_cmd = hooks[0]["hooks"][0]["command"]
 sc = json.loads(os.environ.get("FAKE_SCENARIO", "{}"))
 
 

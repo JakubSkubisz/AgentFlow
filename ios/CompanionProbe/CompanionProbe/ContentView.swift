@@ -21,6 +21,14 @@ struct ContentView: View {
                             .disabled(c.pairingCode != nil || !c.serverURL.hasPrefix("https://"))
                     }
                 }
+                Section("Claude") {
+                    NavigationLink {
+                        ClaudeSetupView()
+                    } label: {
+                        LabeledContent("Use Claude through", value: c.claudeAccess == .apiKey ? "API key"
+                                       : c.claudeAccess == .plan ? "Claude plan (Mac)" : "Not set")
+                    }
+                }
                 Section("Watch") {
                     Text(c.watchStatus)
                     Button("Select watch in Garmin Connect") { c.selectWatch() }

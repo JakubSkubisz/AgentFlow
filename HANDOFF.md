@@ -91,6 +91,7 @@ Done 2026-12-12 (verified on hardware):
 - `scripts/agentflow-admin.sh tasks` shows recent tasks (status and timing, never text).
 
 Next build steps after that:
+0. **Ask Claude on the user's own Claude (ADR 0010):** onboarding on the phone chooses Claude plan (through the Mac) or API key (phone-direct, Keychain). Server default `AGENTFLOW_AGENT=bridge` never calls Claude. Live watch tests ASK-2 (plan) / ASK-3 (key) pending.
 1. **Move the rest off the developer's accounts** (user direction, BYO credentials): the rest off the developer's accounts: speech-to-text on the iPhone, Ask Claude through the user's own Claude Code or key.
 2. **Phase 2:** transcript cleanup, with the original kept separately.
 3. **Live Activity** "Armed" badge on the lock screen: **on hold** (the user said 2026-12-12). Needs a widget extension target.
