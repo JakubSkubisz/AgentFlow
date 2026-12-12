@@ -64,6 +64,9 @@ Encoding of report entries: `container-codec-freq-channel` using API enum values
 | — | — | not yet measured | — |
 
 ## Known undocumented items (to measure)
+- **START button events on the FR265** (*verified on hardware*, 2026-12-12, ADR 0015). `onKeyPressed` and
+  `onSelect` both fire when START goes down. `onKeyReleased` did not reach the app after the press switched
+  to a new view. So a held START can't be detected by its release this way.
 Default capture settings · max `windowSize` · `onData` cadence · Opus bitrate ·
 valid container/codec pairs · `stop()`→`onComplete` ordering · max duration ·
 simulator microphone behaviour · Connect IQ "Audio" core-topic guide (not yet read —

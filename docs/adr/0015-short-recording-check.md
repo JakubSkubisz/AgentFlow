@@ -14,6 +14,15 @@
 - It was built and then removed the same day, before any hardware test.
 - The user's reason: "it may be awkward to hold it" on a watch.
 - Recording stays press START to start and press START (or tap) to stop.
+- It was then re-added at the user's request and tried once on the FR265 (*verified on hardware*,
+  diagnostic build): letting go did not stop the recording. The on-screen event log read
+  `P0 h0 S60 S230`, which means:
+  - `onKeyPressed` (P) and `onSelect` (h) both arrived when START went down (0.0 s), so on the FR265
+    START's select fires on press, not release;
+  - `onKeyReleased` never reached the app (no `U`);
+  - further `onSelect` events arrived at 6.0 s and 23.0 s.
+- The user then dropped it again ("no need for this option at the moment"). If it returns, start from
+  this finding: the release event is not delivered after the view changes on press.
 
 ## Verification
 - Builds without warnings for fr265, fr265s, fr970 (*simulator not run*).
