@@ -92,8 +92,7 @@ Done 2026-12-12 (verified on hardware):
 
 Next build steps after that:
 0. **Ask Claude on the user's own Claude (ADR 0010):** onboarding on the phone chooses Claude plan (through the Mac) or API key (phone-direct, Keychain). Server default `AGENTFLOW_AGENT=bridge` never calls Claude. ASK-2 (plan) verified on hardware 2026-12-12; ASK-3 (API key) pending.
-1. **Move the rest off the developer's accounts** (user direction, BYO credentials): the rest off the developer's accounts: speech-to-text on the iPhone, Ask Claude through the user's own Claude Code or key.
-2. **Phase 2:** transcript cleanup, with the original kept separately.
+1. **Transcription stays on the developer's OpenAI key** (user decision 2026-12-12: cheap, ~$0.0015 per recording). Claude costs are all on each user's own account.
 3. **Live Activity** "Armed" badge on the lock screen: **on hold** (the user said 2026-12-12). Needs a widget extension target.
 
 **Starting the next session:**
