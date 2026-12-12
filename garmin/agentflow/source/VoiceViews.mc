@@ -5,6 +5,17 @@ using Toybox.System;
 using Toybox.Timer;
 using Toybox.WatchUi;
 
+// Hold-to-talk: START let go on any voice screen ends a hold; select events from the
+// press that started the recording are ignored (Session.selectIgnored).
+class VoiceDelegate extends WatchUi.BehaviorDelegate {
+    function initialize() { BehaviorDelegate.initialize(); }
+
+    function onKeyReleased(evt as WatchUi.KeyEvent) as Lang.Boolean {
+        if (evt.getKey() == WatchUi.KEY_ENTER) { return Nav.session.releaseStart(); }
+        return false;
+    }
+}
+
 // ---------- 1 Home ----------
 
 class HomeView extends WatchUi.View {
@@ -27,6 +38,8 @@ class HomeView extends WatchUi.View {
         var n = Nav.session.waiting;
         if (n > 0) {
             Theme.text(dc, cx, h * 23 / 100, Gfx.FONT_XTINY, n + " waiting to send", Theme.AMBER);
+        } else {
+            Theme.text(dc, cx, h * 23 / 100, Gfx.FONT_XTINY, "Hold START to talk", Theme.MUTED);
         }
         dc.setColor(Theme.CORAL, Theme.CORAL);
         dc.fillCircle(cx, cy, btnR);
@@ -41,11 +54,22 @@ class HomeView extends WatchUi.View {
     }
 }
 
-class HomeDelegate extends WatchUi.BehaviorDelegate {
+class HomeDelegate extends VoiceDelegate {
     hidden var _v;
-    function initialize(v) { BehaviorDelegate.initialize(); _v = v; }
+    function initialize(v) { VoiceDelegate.initialize(); _v = v; }
 
-    function onSelect() { Nav.session.start(); return true; }
+    function onKeyPressed(evt as WatchUi.KeyEvent) as Lang.Boolean {
+        if (evt.getKey() == WatchUi.KEY_ENTER) {
+            Nav.session.pressStart();
+            return true;
+        }
+        return false;
+    }
+
+    function onSelect() {
+        if (!Nav.session.selectIgnored()) { Nav.session.start(); }
+        return true;
+    }
     function onMenu() { Nav.settings(); return true; }
 
     function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean {
@@ -97,7 +121,7 @@ class RecordingView extends WatchUi.View {
             dc.setPenWidth(1);
             Theme.text(dc, cx, h * 44 / 100, Gfx.FONT_MEDIUM, "Starting…", Theme.FG);
             Theme.text(dc, cx, h * 58 / 100, Gfx.FONT_XTINY, "Waiting for " + s.micName(), Theme.MUTED);
-            Theme.text(dc, cx, h * 82 / 100, Gfx.FONT_XTINY, "Back to cancel", Theme.MUTED);
+            Theme.text(dc, cx, h * 82 / 100, Gfx.FONT_XTINY, s.holdDown ? "Keep holding" : "Back to cancel", Theme.MUTED);
             return;
         }
         // 30 s budget shown as a ring that empties.
@@ -119,13 +143,17 @@ class RecordingView extends WatchUi.View {
         Theme.text(dc, cx + 12, h * 30 / 100, Gfx.FONT_SMALL, "Listening", 0xF09595);
         Theme.text(dc, cx, h * 50 / 100, Gfx.FONT_NUMBER_MEDIUM, Theme.mmss(ms), Theme.FG);
         Theme.text(dc, cx, h * 70 / 100, Gfx.FONT_XTINY, s.micName() + " mic", Theme.MUTED);
-        Theme.text(dc, cx, h * 82 / 100, Gfx.FONT_XTINY, "Start or tap to stop", Theme.MUTED);
+        Theme.text(dc, cx, h * 82 / 100, Gfx.FONT_XTINY, s.holding() ? "Let go to stop" : "Start or tap to stop",
+                   s.holding() ? Theme.FG : Theme.MUTED);
     }
 }
 
-class RecordingDelegate extends WatchUi.BehaviorDelegate {
-    function initialize() { BehaviorDelegate.initialize(); }
-    function onSelect() { Nav.session.stop(); return true; }
+class RecordingDelegate extends VoiceDelegate {
+    function initialize() { VoiceDelegate.initialize(); }
+    function onSelect() {
+        if (!Nav.session.selectIgnored()) { Nav.session.stop(); }
+        return true;
+    }
     function onBack() { Nav.session.cancel(); return true; }
 }
 
@@ -169,8 +197,8 @@ class ProcessingView extends WatchUi.View {
     }
 }
 
-class ProcessingDelegate extends WatchUi.BehaviorDelegate {
-    function initialize() { BehaviorDelegate.initialize(); }
+class ProcessingDelegate extends VoiceDelegate {
+    function initialize() { VoiceDelegate.initialize(); }
     function onSelect() { return true; }
     function onBack() { Nav.session.discard(); return true; }
 }
@@ -214,11 +242,14 @@ class ReviewView extends WatchUi.View {
     }
 }
 
-class ReviewDelegate extends WatchUi.BehaviorDelegate {
+class ReviewDelegate extends VoiceDelegate {
     hidden var _v;
-    function initialize(v) { BehaviorDelegate.initialize(); _v = v; }
+    function initialize(v) { VoiceDelegate.initialize(); _v = v; }
 
-    function onSelect() { Nav.session.save(); return true; }
+    function onSelect() {
+        if (!Nav.session.selectIgnored()) { Nav.session.save(); }
+        return true;
+    }
     function onPreviousPage() { Nav.agents(); return true; }
     function onNextPage() { Nav.session.redo(); return true; }
     function onBack() { Nav.session.discard(); return true; }
@@ -272,9 +303,12 @@ class SavedView extends WatchUi.View {
     }
 }
 
-class SavedDelegate extends WatchUi.BehaviorDelegate {
-    function initialize() { BehaviorDelegate.initialize(); }
-    function onSelect() { Nav.home(); return true; }
+class SavedDelegate extends VoiceDelegate {
+    function initialize() { VoiceDelegate.initialize(); }
+    function onSelect() {
+        if (!Nav.session.selectIgnored()) { Nav.home(); }
+        return true;
+    }
     function onBack() { Nav.home(); return true; }
     function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean { Nav.home(); return true; }
 }
@@ -302,11 +336,14 @@ class ErrorView extends WatchUi.View {
     }
 }
 
-class ErrorDelegate extends WatchUi.BehaviorDelegate {
+class ErrorDelegate extends VoiceDelegate {
     hidden var _v;
-    function initialize(v) { BehaviorDelegate.initialize(); _v = v; }
+    function initialize(v) { VoiceDelegate.initialize(); _v = v; }
 
-    function onSelect() { Nav.session.start(); return true; }
+    function onSelect() {
+        if (!Nav.session.selectIgnored()) { Nav.session.start(); }
+        return true;
+    }
     function onBack() { Nav.session.discard(); return true; }
 
     function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean {
