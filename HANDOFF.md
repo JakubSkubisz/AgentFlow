@@ -79,11 +79,10 @@ Next build steps (pick with the user):
 2. **Phase 2:** transcript cleanup, with the original kept separately.
 3. **Phase 3:** make Ask actually reach Claude (provider-independent adapter).
 
-Options offered, which the user hasn't chosen yet:
-- **Hold-to-talk:** hold START to record, release to stop, like the Pebble Index 01 ring.
-- **Phase 2:** transcript cleanup, keeping the original.
-- **Phase 3:** make Send call Claude for real.
-- **Track A:** once a supported watch is bought.
+Still undecided by the user:
+- **Hold-to-talk** (hold START, release to stop), like the Pebble Index 01 ring.
+- **Track A:** once an FR570/970 is bought.
+- **Armed-mode endurance tests:** battery over 30–60 min locked, a phone call, music.
 
 ### Decided: microphone source by device (docs/adr/0003-mic-source-by-device.md)
 The user chose this on 2026-12-11: watches **with** a mic use it, and watches **without** one use the iPhone mic. Nothing is built yet.
