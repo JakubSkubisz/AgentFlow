@@ -7,6 +7,9 @@ one line and Return is never pressed, so dictating into a terminal can't run any
 from __future__ import annotations
 
 import asyncio
+import logging
+
+log = logging.getLogger("agentflow.bridge")
 
 PASTE = 'tell application "System Events" to keystroke "v" using command down'
 
@@ -17,14 +20,18 @@ def one_line(text: str) -> str:
 
 async def _run(*cmd: str, stdin: bytes | None = None) -> int:
     p = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.PIPE,
-                                             stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+                                             stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
     try:
         async with asyncio.timeout(10):
-            await p.communicate(stdin)
+            _, err = await p.communicate(stdin)
     except TimeoutError:
         p.kill()
         await p.wait()
         return -1
+    if p.returncode and err:
+        # macOS's reason, e.g. "not allowed to send keystrokes" (Accessibility) or
+        # "Not authorized to send Apple events" (Automation). Never contains the dictated text.
+        log.warning("%s refused: %s", cmd[0], err.decode(errors="replace").strip()[:200])
     return p.returncode
 
 
