@@ -34,6 +34,8 @@ class Settings:
     require_https: bool = True
     keep_audio: bool = False
     token_ttl_days: int = 30
+    # Transcripts the phone never acknowledged are erased after this long (ADR 0007).
+    transcript_retention_hours: int = 24
     limits: Limits = field(default_factory=Limits)
 
     @classmethod
@@ -47,4 +49,5 @@ class Settings:
             require_https=_bool("AGENTFLOW_REQUIRE_HTTPS", True),
             keep_audio=_bool("AGENTFLOW_KEEP_AUDIO", False),
             token_ttl_days=int(os.environ.get("AGENTFLOW_TOKEN_TTL_DAYS", "30")),
+            transcript_retention_hours=int(os.environ.get("AGENTFLOW_TRANSCRIPT_RETENTION_HOURS", "24")),
         )

@@ -17,6 +17,7 @@ Authenticated endpoints need `Authorization: Bearer <token>`.
 | `POST /v0/recordings/{id}/chunks/{seq}/b64` | audio:upload | `{data: base64}` | fallback |
 | `POST /v0/recordings/{id}/complete` | audio:upload | `{chunk_count, total_bytes?, client_duration_s?, client_meta?}` | → `{status, transcript, duration_s, …}`; 409 missing chunks, 422 invalid audio, 502 STT failure (retryable) |
 | `GET /v0/recordings/{id}` | audio:upload | — | status poll |
+| `POST /v0/recordings/{id}/ack` | audio:upload | — | client has stored the transcript → server erases the text, keeps metadata (ADR 0007); idempotent; 409 if not completed. Responses include `transcript_erased` |
 | `POST /v0/diagnostics/echo` | diagnostics | raw bytes (≤256 KB) | → `{received_bytes, sha256, …}` |
 | `POST /v0/diagnostics/echo-b64` | diagnostics | `{data}` | |
 | `POST /v0/diagnostics/report` | diagnostics | JSON object ≤32 KB | stored in audit log |

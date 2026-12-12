@@ -10,6 +10,8 @@ Protocol (see docs/API.md):
 from __future__ import annotations
 
 import base64
+import datetime as dt
+import time
 import binascii
 import shutil
 import tempfile
@@ -59,8 +61,46 @@ def _view(rec: Recording) -> dict:
         "received_bytes": rec.received_bytes,
         "duration_s": rec.duration_s,
         "transcript": rec.transcript_raw,
+        "transcript_erased": rec.transcript_erased_at is not None,
         "error": rec.error,
     }
+
+
+def erase_transcript(db: Session, rec: Recording, reason: str) -> None:
+    """Forget the words, keep the metadata (ADR 0007)."""
+    if rec.transcript_erased_at is not None:
+        return
+    rec.transcript_raw = None
+    rec.transcript_erased_at = utcnow()
+    audit(db, "recording.transcript_erased", device_id=rec.device_id,
+          detail={"recording_id": rec.id, "reason": reason})
+
+
+def purge_old_transcripts(db: Session, retention_hours: int) -> int:
+    """Safety net: erase transcripts never acknowledged within the retention window."""
+    cutoff = utcnow() - dt.timedelta(hours=retention_hours)
+    old = list(db.scalars(select(Recording).where(
+        Recording.status == "completed",
+        Recording.transcript_erased_at.is_(None),
+        Recording.completed_at < cutoff,
+    )))
+    for rec in old:
+        erase_transcript(db, rec, "retention")
+    db.commit()
+    return len(old)
+
+
+_PURGE_EVERY_S = 600
+
+
+def _maybe_purge(request: Request, db: Session) -> None:
+    """Runs the safety net at most every 10 minutes, piggybacked on uploads."""
+    now = time.monotonic()
+    last = getattr(request.app.state, "last_transcript_purge", None)
+    if last is not None and now - last < _PURGE_EVERY_S:
+        return
+    request.app.state.last_transcript_purge = now
+    purge_old_transcripts(db, request.app.state.settings.transcript_retention_hours)
 
 
 def _own(db: Session, ctx: AuthContext, recording_id: str) -> Recording:
@@ -79,6 +119,7 @@ def create(
     db: Session = Depends(get_db),
 ) -> dict:
     ctx.require_scope(SCOPE_AUDIO_UPLOAD)
+    _maybe_purge(request, db)
     if (body.container, body.codec) not in audio.SUPPORTED_SOURCES:
         raise HTTPException(status_code=422, detail="unsupported_format")
     if body.sample_rate not in SAMPLE_RATES:
@@ -258,6 +299,18 @@ def _fail(db: Session, rec: Recording, ctx: AuthContext, reason: str, status: in
     audit(db, "recording.failed", device_id=ctx.device.id, detail={"recording_id": rec.id, "reason": reason})
     db.commit()
     raise HTTPException(status_code=status, detail=reason)
+
+
+@router.post("/{recording_id}/ack")
+def ack(recording_id: str, ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> dict:
+    """The client has stored the transcript; the server forgets the words (ADR 0007). Idempotent."""
+    ctx.require_scope(SCOPE_AUDIO_UPLOAD)
+    rec = _own(db, ctx, recording_id)
+    if rec.status != "completed":
+        raise HTTPException(status_code=409, detail="not_completed")
+    erase_transcript(db, rec, "delivered")
+    db.commit()
+    return _view(rec)
 
 
 @router.get("/{recording_id}")

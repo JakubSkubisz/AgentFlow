@@ -41,7 +41,11 @@ final class BackendClient {
 
     // MARK: Recording upload
 
-    struct Recording: Decodable { let id: String; let status: String; let transcript: String?; let duration_s: Double? }
+    struct Recording: Decodable {
+        let id: String; let status: String; let transcript: String?; let duration_s: Double?
+        /// The server already forgot the text (ADR 0007).
+        let transcript_erased: Bool?
+    }
 
     /// `idempotencyKey` must stay the same across retries of one capture: the server then
     /// returns the same recording, so a retry never makes a duplicate, and one that already
@@ -51,7 +55,15 @@ final class BackendClient {
         let rec: Recording = try await json("POST", "/v0/recordings", body: [
             "source": "phone", "container": "m4a", "codec": "aac", "sample_rate": 16000, "channels": 1,
         ], extraHeaders: ["Idempotency-Key": idempotencyKey])
-        if rec.status == "completed" { return rec }
+        if rec.status == "completed" {
+            // Finished earlier but its text was already erased (the phone acknowledged it, or
+            // 24 h passed): upload the clip again as a new recording rather than return nothing.
+            if rec.transcript_erased == true && !idempotencyKey.hasSuffix("-r") {
+                return try await uploadAndTranscribe(audio, clientDuration: clientDuration,
+                                                     idempotencyKey: idempotencyKey + "-r")
+            }
+            return rec
+        }
         if rec.status == "failed" { throw APIError(status: 422, body: "transcription_failed") }
 
         var seq = 0
@@ -88,6 +100,14 @@ final class BackendClient {
     }
 
     // MARK: Plumbing
+
+    /// Tells the server the transcript is stored on the phone, so it erases its copy (ADR 0007).
+    /// Best effort: if this never arrives, the server erases it after 24 h anyway.
+    func ack(_ recordingID: String) async {
+        for _ in 0..<2 {
+            if (try? await json("POST", "/v0/recordings/\(recordingID)/ack", body: [:]) as Recording) != nil { return }
+        }
+    }
 
     /// Opens (or keeps warm) the HTTPS connection while the user is still speaking, so the
     /// upload doesn't pay for a fresh TLS handshake after stop. No auth, no data.

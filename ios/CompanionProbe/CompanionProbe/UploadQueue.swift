@@ -167,6 +167,8 @@ final class UploadQueue {
             }
             try? context.save()
             onWaitingChanged?(waitingCount)
+            let rid = r.id, backend = backend
+            Task { await backend.ack(rid) }   // stored here, so the server forgets the words
             return .transcript(text)
         } catch {
             let message = Coordinator.watchMessage(for: error)

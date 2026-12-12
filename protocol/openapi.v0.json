@@ -401,6 +401,67 @@
         }
       }
     },
+    "/v0/recordings/{recording_id}/ack": {
+      "post": {
+        "tags": [
+          "recordings"
+        ],
+        "summary": "Ack",
+        "description": "The client has stored the transcript; the server forgets the words (ADR 0007). Idempotent.",
+        "operationId": "ack_v0_recordings__recording_id__ack_post",
+        "parameters": [
+          {
+            "name": "recording_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Recording Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ack V0 Recordings  Recording Id  Ack Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v0/recordings/{recording_id}": {
       "get": {
         "tags": [

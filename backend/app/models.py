@@ -81,6 +81,9 @@ class Recording(Base):
     received_bytes: Mapped[int] = mapped_column(Integer, default=0)
     duration_s: Mapped[Optional[float]] = mapped_column(nullable=True)
     transcript_raw: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Set when the transcript text is erased: the phone acknowledged it, or the
+    # retention window passed (ADR 0007). Metadata stays; the words don't.
+    transcript_erased_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
     error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     client_meta: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     validation: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
