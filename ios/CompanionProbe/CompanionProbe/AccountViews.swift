@@ -118,6 +118,17 @@ struct DevicesView: View {
                     ProgressView()
                 }
             }
+            if let u = info?.transcription, u.limit_minutes > 0 {
+                Section {
+                    ProgressView(value: min(u.used_minutes, Double(u.limit_minutes)), total: Double(u.limit_minutes))
+                    Text("\(u.used_minutes, specifier: "%.1f") of \(u.limit_minutes) minutes used in the last 24 hours")
+                        .font(.footnote)
+                } header: {
+                    Text("Speech to text today")
+                } footer: {
+                    Text("Shared by all your devices. When it's used up, recordings stay on your phone and can be sent later.")
+                }
+            }
             Section {
                 TextField("Code shown on the watch or Mac", text: $code)
                     .keyboardType(.numberPad).font(.body.monospacedDigit())

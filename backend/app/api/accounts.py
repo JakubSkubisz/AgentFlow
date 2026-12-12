@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import usage
 from ..deps import get_auth, get_db, https_only
 from ..models import Account, AllowRule, Device, EmailCode, PairingRequest, Token, utcnow
 from ..security import (
@@ -155,7 +156,7 @@ def _kind(d: Device) -> str:
 
 
 @router.get("/v0/account")
-def account(ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> dict:
+def account(request: Request, ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> dict:
     acct = _account(ctx, db)
     devices = db.scalars(select(Device).where(Device.account_id == acct.id, Device.revoked_at.is_(None))
                          .order_by(Device.created_at))
@@ -166,6 +167,7 @@ def account(ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db))
         "devices": [{"id": d.id, "label": d.label, "model": d.model, "kind": _kind(d),
                      "added": d.created_at.isoformat(), "this_device": d.id == ctx.device.id} for d in devices],
         "allow_rules": [{"id": r.id, "project": r.project, "rule": r.rule} for r in rules],
+        "transcription": usage.summary(db, ctx.device, request.app.state.settings.daily_transcribe_minutes),
     }
 
 

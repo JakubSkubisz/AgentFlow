@@ -55,6 +55,8 @@ class Settings:
     cleanup_model: str = "gpt-6-luna"
     claude_effort: str = "low"
     # Sign-in codes (Phase 5, ADR 0012): "mock" prints the code to the server log; "resend" emails it.
+    # Speech-to-text allowance per account per rolling 24 h, in minutes (ADR 0014); 0 = no limit.
+    daily_transcribe_minutes: int = 30
     mailer: str = "mock"
     resend_api_key: str = ""
     mail_from: str = ""
@@ -77,6 +79,7 @@ class Settings:
             cleanup=os.environ.get("AGENTFLOW_CLEANUP", "openai"),
             cleanup_model=os.environ.get("AGENTFLOW_CLEANUP_MODEL", "gpt-6-luna"),
             claude_effort=os.environ.get("AGENTFLOW_CLAUDE_EFFORT", "low"),
+            daily_transcribe_minutes=int(os.environ.get("AGENTFLOW_DAILY_TRANSCRIBE_MINUTES", "30")),
             mailer=os.environ.get("AGENTFLOW_MAILER", "mock"),
             resend_api_key=os.environ.get("RESEND_API_KEY", ""),
             mail_from=os.environ.get("AGENTFLOW_MAIL_FROM", ""),

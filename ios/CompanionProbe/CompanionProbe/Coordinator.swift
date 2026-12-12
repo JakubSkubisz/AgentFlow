@@ -500,6 +500,8 @@ final class Coordinator: ObservableObject {
             switch e.status {
             case 401, 403: return "Phone not paired with the server. Pair again in the iPhone app."
             case 413: return "Recording too long. Try a shorter one."
+            case 429 where e.body.contains("daily_limit"):
+                return "Daily speech limit reached. Saved on your phone: tap Retry later."
             case 429: return "Too many tries. Wait a minute."
             case 502, 503, 504, 530: return "Server not reachable. Is your computer on?"
             default: return "Server error. Try again."

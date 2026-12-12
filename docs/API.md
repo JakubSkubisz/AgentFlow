@@ -54,3 +54,7 @@ Supported formats: `ogg/opus`, `wav/lpcm` (watch), `m4a/aac` (phone).
   - Returns 409 `confirm_risky` for a risky allow without `sure`.
   - Returns 422 `always_not_offered` when Always isn't offered for that prompt.
 - Bridge: `claim` adds `allow` (exact rules for that folder). An approval can come back `blocked`.
+
+## Daily speech-to-text limit (ADR 0014)
+- `POST /v0/recordings` and `POST /v0/recordings/{id}/complete` may return 429 `{"detail": {"code": "daily_limit", "used_minutes", "limit_minutes"}}`. On complete, the upload is kept, so it can be retried later.
+- `GET /v0/account` adds `transcription: {used_minutes, limit_minutes, window_hours: 24}`.

@@ -185,7 +185,7 @@ final class UploadQueue {
             }
             t.status = .failed
             t.nextAttemptAt = nil
-            t.errorMessage = t.attempts >= Self.maxAttempts
+            t.errorMessage = t.attempts >= Self.maxAttempts && !message.hasPrefix("Daily speech limit")
                 ? "Couldn't send after \(Self.maxAttempts) tries. Tap Retry."
                 : message
             try? context.save()
@@ -199,7 +199,10 @@ final class UploadQueue {
     /// problems are not; they need the user.
     static func isRetryable(_ error: Error) -> Bool {
         if error is URLError { return true }
-        if let e = error as? APIError { return e.status >= 500 || e.status == 429 || e.status == 408 }
+        if let e = error as? APIError {
+            if e.body.contains("daily_limit") { return false }   // ADR 0014: kept for a manual Retry later
+            return e.status >= 500 || e.status == 429 || e.status == 408
+        }
         return false
     }
 

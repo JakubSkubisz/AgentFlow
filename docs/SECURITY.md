@@ -25,6 +25,6 @@
 ## Known gaps (scheduled)
 - Rate limiter is in-memory, single process (fine for Phase 0).
 - Accounts (ADR 0012): email-code sign-in (address stored only as a peppered SHA-256; set AGENTFLOW_EMAIL_PEPPER in production); every device, task, bridge and Always rule is scoped to one account. Email sending is mock until a Resend domain is verified.
-- No per-account daily cap on transcription yet (developer's OpenAI key): needed before a public launch.
+- Daily speech-to-text allowance per account: 30 min per rolling 24 h (ADR 0014).
 - The watch's own token (Track A direct uploads) isn't rotated yet.
 - The Funnel URL is public and stable (ADR 0005); pairing (confirmed on the Mac) + tokens are the only gate. Security checks re-run on the Funnel URL: 20/20 (S2).

@@ -81,7 +81,7 @@
 ## Consequences
 - Anyone can create an account. Speech-to-text and cleanup still run on the developer's OpenAI key, so
   per-account limits matter: 60 tasks per hour per device, recordings limited per device. A daily
-  per-account transcription cap is a follow-up before a public launch.
+  per-account transcription cap was added in ADR 0014.
 - Real email needs a Resend account and a domain the developer owns. Until then sign-in is *mock*, with
   the code in the server log.
 - Phone and Mac setup no longer needs the developer's Terminal: the user signs in, then types the codes.

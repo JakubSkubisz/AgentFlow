@@ -29,6 +29,7 @@ from ..models import Chunk, Recording, utcnow
 from ..security import SCOPE_AUDIO_UPLOAD, AuthContext, audit, sha256_hex
 from .. import cleanup
 from ..transcription import TranscriptionError, vocabulary_prompt
+from .. import usage
 
 router = APIRouter(prefix="/v0/recordings", tags=["recordings"])
 
@@ -142,6 +143,7 @@ def create(
     )
     limits = request.app.state.settings.limits
     if existing is None:
+        usage.check(db, ctx.device, request.app.state.settings.daily_transcribe_minutes)
         existing = Recording(
             device_id=ctx.device.id,
             idempotency_key=idempotency_key,
@@ -274,6 +276,13 @@ def complete(
         if result.duration_s is not None and result.duration_s > settings.limits.max_duration_s:
             return _fail(db, rec, ctx, "too_long", 422)
 
+        try:
+            usage.check(db, ctx.device, settings.daily_transcribe_minutes)
+        except HTTPException:
+            # Over the daily allowance: keep the upload so the phone can retry later.
+            audit(db, "recording.daily_limit", device_id=ctx.device.id, detail={"recording_id": rec.id})
+            db.commit()
+            raise
         try:
             tr = request.app.state.transcriber.transcribe(
                 path, rec.container, prompt=vocabulary_prompt(rec.vocabulary or []),

@@ -46,6 +46,8 @@ extension BackendClient {
         let risky_mode: String
         let devices: [Device]
         let allow_rules: [Rule]
+        struct Usage: Decodable { let used_minutes: Double; let limit_minutes: Int }
+        let transcription: Usage?
     }
 
     func account() async throws -> AccountInfo {
