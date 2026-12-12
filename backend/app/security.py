@@ -24,6 +24,7 @@ from .models import AuditLog, Device, Token, utcnow
 SCOPE_AUDIO_UPLOAD = "audio:upload"
 SCOPE_DIAGNOSTICS = "diagnostics"
 SCOPE_AGENT_ASK = "agent:ask"
+SCOPE_BRIDGE = "bridge:run"   # the desktop bridge only (ADR 0009); never on watch/phone tokens
 DEFAULT_SCOPES = f"{SCOPE_AUDIO_UPLOAD} {SCOPE_DIAGNOSTICS} {SCOPE_AGENT_ASK}"
 
 

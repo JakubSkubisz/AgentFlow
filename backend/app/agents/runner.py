@@ -26,7 +26,7 @@ class TaskRunner:
         """Tasks cut off by a restart can't resume: fail them so clients stop waiting."""
         with self._sm() as db:
             stale = list(db.scalars(select(Task).where(
-                Task.status.in_([TaskState.QUEUED.value, TaskState.RUNNING.value]))))
+                Task.status.in_([TaskState.QUEUED.value, TaskState.RUNNING.value, TaskState.AWAITING_APPROVAL.value]))))
             for t in stale:
                 t.status, t.error, t.finished_at = TaskState.FAILED.value, "Server restarted. Ask again.", utcnow()
                 audit(db, "task.failed", device_id=t.device_id, detail={"task_id": t.id, "reason": "restart"})

@@ -114,6 +114,28 @@ class Task(Base):
     started_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
     finished_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
     erased_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    # Claude Code tasks (Phase 4, ADR 0009), run by the desktop bridge.
+    project: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    step: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)     # progress line
+    cost_usd: Mapped[Optional[float]] = mapped_column(nullable=True)
+    claimed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+
+
+class Approval(Base):
+    """A Claude Code permission prompt relayed to the watch (ADR 0009). Never decided by
+    the server: only a human on a device with agent:ask, or expiry (= deny)."""
+
+    __tablename__ = "approvals"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.id"), index=True)
+    tool: Mapped[str] = mapped_column(String(64))
+    title: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)    # for the watch
+    detail: Mapped[Optional[str]] = mapped_column(Text, nullable=True)          # e.g. the command
+    status: Mapped[str] = mapped_column(String(12), default="pending")  # pending|allowed|denied|expired|cancelled
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime)
+    decided_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    decided_by: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)   # device id
 
 
 class Chunk(Base):

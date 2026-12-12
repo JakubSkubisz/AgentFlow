@@ -7,6 +7,8 @@
   purge-transcripts [h]   erase transcript and task text older than h hours (default: retention setting; 0 = all)
   grant <device_id> <scope>  add a scope to a device's active tokens (e.g. agent:ask)
   tasks [n]               show the latest agent tasks (status and sizes only, never the text)
+  bridge-token <file>     (re)issue the desktop bridge's token (scope bridge:run) into <file>, mode 0600;
+                          revokes any earlier bridge. The token is never printed.
   recordings [n]          show the latest recordings (validation evidence)
   reports [n]             show the latest watch diagnostic reports
 """
@@ -87,6 +89,26 @@ def main(argv: list) -> int:
         db.commit()
         print(f"granted {scope} on {changed} active token(s)" if toks else "no active tokens for that device")
         return 0 if toks else 1
+    if cmd == "bridge-token" and len(args) == 1:
+        import os
+        from pathlib import Path
+        from .security import SCOPE_BRIDGE, issue_token
+        for old in db.scalars(select(Device).where(Device.model == "bridge", Device.revoked_at.is_(None))):
+            revoke_device(db, old.id)
+        dev = Device(label="mac-bridge", model="bridge")
+        db.add(dev)
+        db.flush()
+        raw = issue_token(db, dev, ttl_days=90, scopes=SCOPE_BRIDGE)
+        path = Path(args[0]).expanduser()
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(raw + "\n")
+        os.chmod(path, 0o600)
+        audit(db, "bridge.token_issued", device_id=dev.id)
+        db.commit()
+        print(f"bridge device {dev.id}: token written to {path} (expires in 90 days)")
+        return 0
     if cmd == "tasks":
         n = int(args[0]) if args else 10
         for t in db.scalars(select(Task).order_by(Task.created_at.desc()).limit(n)):
@@ -94,6 +116,7 @@ def main(argv: list) -> int:
             print(json.dumps({
                 "id": t.id, "device_id": t.device_id, "agent": t.agent, "status": t.status,
                 "model": t.model, "mock": t.is_mock, "error": t.error, "seconds": took,
+                "project": t.project, "cost_usd": t.cost_usd,
                 "text_erased": t.erased_at is not None, "created_at": t.created_at.isoformat(),
             }))
         return 0

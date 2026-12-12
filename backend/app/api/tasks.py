@@ -4,8 +4,10 @@
   GET  /v0/tasks/{id}             status, and summary/answer once completed
   POST /v0/tasks/{id}/cancel      queued/running -> cancelled (a late answer is dropped)
   POST /v0/tasks/{id}/ack         the device stored the answer: the server erases the text
+  POST /v0/tasks/{id}/approvals/{aid}  {"decision": "allow" | "deny"}  (Claude Code, ADR 0009)
 
-States: queued -> running -> completed | failed | cancelled (awaiting_approval: Phase 4).
+States: queued -> running -> completed | failed | cancelled; Claude Code tasks also pass
+through awaiting_approval while a permission prompt waits for the watch.
 Prompt and answer text are erased on ack, or after the transcript retention window (ADR 0007)."""
 from __future__ import annotations
 
@@ -19,19 +21,40 @@ from sqlalchemy.orm import Session
 
 from ..agents import TERMINAL_STATES, TaskState
 from ..deps import get_auth, get_db
-from ..models import Task, utcnow
+from ..models import Approval, Task, utcnow
 from ..security import SCOPE_AGENT_ASK, AuthContext, audit
 
 router = APIRouter(prefix="/v0/tasks", tags=["tasks"])
 
 
 class CreateIn(BaseModel):
-    agent: Literal["claude"]   # "claude_code" arrives with the desktop bridge (Phase 4)
+    agent: Literal["claude", "claude_code"]
     prompt: str = Field(min_length=1, max_length=20000)
     recording_id: Optional[str] = Field(default=None, max_length=32)
+    project: Optional[str] = Field(default=None, max_length=64)   # claude_code: a name on the Mac's allowlist
 
 
-def _view(t: Task) -> dict:
+class DecisionIn(BaseModel):
+    decision: Literal["allow", "deny"]
+
+
+def settle_approval(a: Approval) -> Approval:
+    """Expiry is evaluated lazily: an unanswered approval becomes a denial."""
+    if a.status == "pending" and utcnow() >= a.expires_at:
+        a.status, a.decided_at = "expired", utcnow()
+    return a
+
+
+def pending_approval(db: Session, t: Task) -> Optional[Approval]:
+    a = db.scalar(select(Approval).where(Approval.task_id == t.id, Approval.status == "pending")
+                  .order_by(Approval.created_at.desc()))
+    return settle_approval(a) if a is not None and settle_approval(a).status == "pending" else None
+
+
+def _view(t: Task, approval: Optional[Approval] = None) -> dict:
+    left = None
+    if approval is not None:
+        left = max(0, int((approval.expires_at - utcnow()).total_seconds()))
     return {
         "id": t.id,
         "agent": t.agent,
@@ -42,14 +65,23 @@ def _view(t: Task) -> dict:
         "model": t.model,
         "is_mock": t.is_mock,
         "erased": t.erased_at is not None,
+        "project": t.project,
+        "step": t.step,
+        "cost_usd": t.cost_usd,
+        "approval": None if approval is None else {
+            "id": approval.id, "tool": approval.tool, "title": approval.title,
+            "detail": approval.detail, "expires_in_s": left,
+        },
     }
 
 
 def erase_task(db: Session, t: Task, reason: str) -> None:
     if t.erased_at is not None:
         return
-    t.prompt = t.summary = t.answer = None
+    t.prompt = t.summary = t.answer = t.step = None
     t.erased_at = utcnow()
+    for a in db.scalars(select(Approval).where(Approval.task_id == t.id)):
+        a.title = a.detail = None
     audit(db, "task.erased", device_id=t.device_id, detail={"task_id": t.id, "reason": reason})
 
 
@@ -96,22 +128,35 @@ def create(
     if recent >= settings.limits.tasks_per_hour_per_device:
         raise HTTPException(status_code=429, detail="task_rate_limited")
 
+    project = None
+    if body.agent == "claude_code":
+        bridge = request.app.state.bridge
+        if not bridge.online(settings.limits.bridge_offline_after_s):
+            raise HTTPException(status_code=503, detail="mac_offline")
+        project = body.project or (bridge.projects[0] if bridge.projects else None)
+        if project is None or project not in bridge.projects:
+            raise HTTPException(status_code=422, detail="unknown_project")
     t = Task(device_id=ctx.device.id, idempotency_key=idempotency_key, agent=body.agent,
-             status=TaskState.QUEUED.value, prompt=prompt)
+             status=TaskState.QUEUED.value, prompt=prompt, project=project)
     db.add(t)
     db.flush()   # assigns t.id
     audit(db, "task.created", device_id=ctx.device.id,
           detail={"task_id": t.id, "agent": body.agent, "prompt_chars": len(prompt),
                   "recording_id": body.recording_id})
     db.commit()
-    request.app.state.task_runner.submit(t.id)
+    if body.agent == "claude":
+        request.app.state.task_runner.submit(t.id)
+    # claude_code tasks wait for the desktop bridge to claim them (api/bridge.py).
     return _view(t)
 
 
 @router.get("/{task_id}")
 def get_task(task_id: str, ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> dict:
     ctx.require_scope(SCOPE_AGENT_ASK)
-    return _view(_own(db, ctx, task_id))
+    t = _own(db, ctx, task_id)
+    a = pending_approval(db, t) if t.status == TaskState.AWAITING_APPROVAL.value else None
+    db.commit()   # persists a lazily expired approval
+    return _view(t, a)
 
 
 @router.post("/{task_id}/cancel")
@@ -120,9 +165,35 @@ def cancel(task_id: str, ctx: AuthContext = Depends(get_auth), db: Session = Dep
     t = _own(db, ctx, task_id)
     if t.status not in TERMINAL_STATES:
         t.status, t.finished_at = TaskState.CANCELLED.value, utcnow()
+        for a in db.scalars(select(Approval).where(Approval.task_id == t.id, Approval.status == "pending")):
+            a.status, a.decided_at = "cancelled", utcnow()
         audit(db, "task.cancelled", device_id=ctx.device.id, detail={"task_id": t.id})
         db.commit()
     return _view(t)
+
+
+@router.post("/{task_id}/approvals/{approval_id}")
+def decide(task_id: str, approval_id: str, body: DecisionIn,
+           ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> dict:
+    """A human's answer to a Claude Code permission prompt. Idempotent for the same answer."""
+    ctx.require_scope(SCOPE_AGENT_ASK)
+    t = _own(db, ctx, task_id)
+    a = db.get(Approval, approval_id)
+    if a is None or a.task_id != t.id:
+        raise HTTPException(status_code=404, detail="not_found")
+    settle_approval(a)
+    wanted = "allowed" if body.decision == "allow" else "denied"
+    if a.status == "pending":
+        a.status, a.decided_at, a.decided_by = wanted, utcnow(), ctx.device.id
+        if t.status == TaskState.AWAITING_APPROVAL.value:
+            t.status = TaskState.RUNNING.value
+        audit(db, "approval.decided", device_id=ctx.device.id,
+              detail={"task_id": t.id, "approval_id": a.id, "tool": a.tool, "decision": wanted})
+        db.commit()
+    elif a.status != wanted:
+        db.commit()
+        raise HTTPException(status_code=409, detail=f"already_{a.status}")
+    return {"id": a.id, "status": a.status}
 
 
 @router.post("/{task_id}/ack")

@@ -8,7 +8,7 @@ from fastapi import FastAPI
 
 from .agents import Agent, make_agent
 from .agents.runner import TaskRunner
-from .api import diagnostics, pairing, recordings, tasks
+from .api import bridge, diagnostics, pairing, recordings, tasks
 from .config import Settings
 from .db import make_engine, make_sessionmaker
 from .security import RateLimiter
@@ -38,6 +38,7 @@ def create_app(
         app.state.sessionmaker, agent or make_agent(settings), settings.limits.agent_concurrency
     )
     app.state.task_runner.recover()
+    app.state.bridge = bridge.BridgeState()
 
     @app.get("/healthz")
     def healthz() -> dict:
@@ -47,4 +48,5 @@ def create_app(
     app.include_router(recordings.router)
     app.include_router(diagnostics.router)
     app.include_router(tasks.router)
+    app.include_router(bridge.router)
     return app

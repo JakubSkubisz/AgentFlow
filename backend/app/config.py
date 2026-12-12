@@ -25,6 +25,9 @@ class Limits:
     tasks_per_hour_per_device: int = 60       # agent requests (Phase 3), a cost guard
     max_prompt_chars: int = 4000
     agent_concurrency: int = 2
+    approval_ttl_s: int = 120                 # unanswered approvals are denied
+    bridge_offline_after_s: int = 60          # no heartbeat for this long = Mac offline
+    long_poll_s: float = 20.0
 
 
 @dataclass(frozen=True)
