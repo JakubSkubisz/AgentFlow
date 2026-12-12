@@ -34,7 +34,7 @@
 - **Normalising:** the docs don't say the vectors are unit length, so we normalise them and use
   the dot product. Measured: unit length after normalising. On dummy sentences, "what did I say
   about running" scores 0.42 against "tempo run at 5:10 pace" and 0.16 against "buy oat milk".
-  The cut-off is 0.3.
+  The first cut-off was 0.3 (see the change below).
 - **Ranking:** meaning and words together. A word match adds 0.25. Results are labelled
   **strong** (0.35 or more, or a word match) or **possible** (at least 0.12). The AI app that
   asked judges the possible ones.
