@@ -52,9 +52,16 @@ struct CompanionProbeApp: App {
             }
             .environmentObject(coordinator)
             .fullScreenCover(isPresented: Binding(
-                get: { coordinator.claudeAccess == nil && !DemoMode.active }, set: { _ in })) {
-                ClaudeOnboardingView { }
-                    .environmentObject(coordinator)
+                get: { (coordinator.accountID == nil || coordinator.claudeAccess == nil) && !DemoMode.active },
+                set: { _ in })) {
+                Group {
+                    if coordinator.accountID == nil {   // Phase 5: sign in first
+                        NavigationStack { SignInView() }
+                    } else {
+                        ClaudeOnboardingView { }
+                    }
+                }
+                .environmentObject(coordinator)
             }
             .onOpenURL { url in coordinator.handleOpenURL(url) }
         }

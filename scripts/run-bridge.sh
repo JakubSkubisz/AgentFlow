@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../bridge"
 if [[ ! -f ~/.agentflow/bridge.toml || ! -f ~/.agentflow/bridge-token ]]; then
-  echo "missing ~/.agentflow/bridge.toml or bridge-token (scripts/agentflow-admin.sh bridge-token ~/.agentflow/bridge-token)" >&2
+  echo "missing ~/.agentflow/bridge.toml or bridge-token: pair this Mac with scripts/pair-mac.sh" >&2
   exit 1
 fi
 exec uv run python -m agentflow_bridge

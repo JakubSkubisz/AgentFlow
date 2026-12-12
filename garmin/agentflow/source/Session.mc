@@ -37,6 +37,8 @@ class Session {
     var approvalId = null;
     var approvalText = "";
     var approvalSecs = 120;
+    var approvalRisky = false;   // Phase 5: "Are you sure?"
+    var approvalAlways = false;  // Phase 5: "Always" offered
     var mic = null;
 
     hidden var _timer = null;
@@ -120,21 +122,24 @@ class Session {
     }
 
     // Claude Code wants to run something. Show it until the user answers.
-    function onApproval(id, text, secs) as Void {
+    function onApproval(id, text, secs, risky, always) as Void {
         if (!asking()) { return; }
         approvalId = id;
         approvalText = text;
         approvalSecs = secs;
+        approvalRisky = risky;
+        approvalAlways = always;
         state = S_APPROVAL;
         Nav.approve();
     }
 
-    function decide(allow) {
+    // choice: 0 deny, 1 allow once, 2 always allow (Phase 5); sure: "Are you sure?" answered Yes
+    function decide(choice, sure) {
         if (state != S_APPROVAL || approvalId == null) { return; }
-        mic.decide(approvalId, allow);
+        mic.decide(approvalId, choice, sure);
         approvalId = null;
         state = S_ASKING;
-        askStep = allow ? "Allowed. Continuing" : "Denied. Stopping";
+        askStep = choice == 2 ? "Always allowed. Continuing" : choice == 1 ? "Allowed. Continuing" : "Denied. Stopping";
         Nav.asking();
     }
 

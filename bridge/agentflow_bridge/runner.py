@@ -89,6 +89,9 @@ class TaskRun:
                 self.cancelled = True
                 return {"behavior": "deny", "message": "The task was cancelled."}
             self.denied = title
+            if decision == "blocked":
+                return {"behavior": "deny", "message": "The user's settings block risky commands from the "
+                        "watch. Don't run it; stop here and say what you would have run."}
             why = "denied it on their watch" if decision == "denied" else "didn't answer in time"
             return {"behavior": "deny", "message": f"The user {why}. Stop here."}
 
@@ -119,10 +122,17 @@ class TaskRun:
             a += ["--model", self.cfg.model]
         return a
 
+    def allow_rules(self) -> list[str]:
+        rules = self.task.get("allow") or []
+        return [r for r in rules if isinstance(r, str) and r.startswith("Bash(") and r.endswith(")")
+                and len(r) <= 210 and not any(c in r[5:-1] for c in "\n\r*()`$;&|<>")][:50]
+
     def args(self, sock: str) -> list[str]:
         hook_cmd = f"{shlex.quote(sys.executable)} {shlex.quote(hook.__file__)} {shlex.quote(sock)}"
         settings = {
-            "permissions": {"deny": DENY_RULES},
+            # allow: exact commands the user chose "Always allow" for in this folder (Phase 5).
+            # Claude Code applies deny rules before allow rules, so DENY_RULES still win.
+            "permissions": {"deny": DENY_RULES, "allow": self.allow_rules()},
             "hooks": {"PermissionRequest": [{"matcher": "*", "hooks": [
                 {"type": "command", "command": hook_cmd, "timeout": HOOK_TIMEOUT_S}]}]},
         }

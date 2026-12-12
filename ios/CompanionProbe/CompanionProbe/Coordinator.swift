@@ -27,6 +27,8 @@ final class Coordinator: ObservableObject {
     @Published var watchStatus = "No watch selected"
     @Published var pairingCode: String?
     @Published var isPaired = false
+    /// Phase 5 (ADR 0012): signed in with email. nil = not signed in yet.
+    @Published var accountID: String?
     @Published var isRecording = false
     /// Armed mode (ADR 0003): the mic session runs in the background so the watch works
     /// with the phone locked. `keepArmed` is the user's choice and survives relaunches;
@@ -53,7 +55,7 @@ final class Coordinator: ObservableObject {
     private let armedMic = ArmedMic()
     /// The capture in progress uses the armed mic (else the foreground-only Recorder).
     private var usingArmed = false
-    private let backend = BackendClient()
+    let backend = BackendClient()
     private var stopRequestedAt: Date?
     /// Thoughts library (ADR 0004): every finished capture is saved here.
     private let thoughts: ModelContext
@@ -73,6 +75,8 @@ final class Coordinator: ObservableObject {
         }
         backend.baseURL = URL(string: serverURL)
         isPaired = backend.token != nil
+        accountID = backend.accountID
+        Task { await backend.rotateIfOld() }
         link.onStatus = { [weak self] s in
             DiagLog.write("watch link: \(s)")
             Task { @MainActor in self?.watchStatus = s }
@@ -194,7 +198,9 @@ final class Coordinator: ObservableObject {
         }
     }
 
-    func unpair() { backend.token = nil; isPaired = false }
+    func unpair() { backend.signOut(); isPaired = false; accountID = nil }
+
+    func signedIn() { isPaired = backend.token != nil; accountID = backend.accountID }
 
     // MARK: Push-to-talk
 
@@ -311,7 +317,8 @@ final class Coordinator: ObservableObject {
                         shownApprovalID = a.id
                         append("ask: approval \(a.id.prefix(8)) for \(a.tool)")
                         link.send(["type": "approval", "id": a.id, "text": String((a.title ?? a.tool).prefix(60)),
-                                   "secs": a.expires_in_s ?? 120])
+                                   "secs": a.expires_in_s ?? 120,
+                                   "risky": a.risky == true ? 1 : 0, "always": a.can_always == true ? 1 : 0])
                         Notifier.post(title: "\(name) needs your OK", body: a.title ?? a.tool, id: a.id)
                     }
                     try? await Task.sleep(for: .milliseconds(task.status == "queued" ? 700 : 1000))
@@ -408,11 +415,14 @@ final class Coordinator: ObservableObject {
     /// Watch answered a Claude Code permission prompt. Only a person decides (ADR 0009).
     private func decideApproval(_ m: [String: Any]) {
         guard let taskID = asking?.taskID, let aid = m["id"] as? String else { return }
-        let allow = (m["allow"] as? Int ?? 0) == 1 || (m["allow"] as? Bool ?? false)
-        append("watch: \(allow ? "allowed" : "denied") \(aid.prefix(8))")
+        // allow: 0 deny, 1 allow once, 2 always allow this exact command in this folder (Phase 5)
+        let raw = m["allow"] as? Int ?? ((m["allow"] as? Bool ?? false) ? 1 : 0)
+        let decision = raw == 2 ? "always" : raw == 1 ? "allow" : "deny"
+        let sure = (m["sure"] as? Int ?? 0) == 1
+        append("watch: \(decision)\(sure ? " (sure)" : "") \(aid.prefix(8))")
         Notifier.clear(id: aid)
         Task {
-            do { try await backend.decide(taskID: taskID, approvalID: aid, allow: allow) }
+            do { try await backend.decide(taskID: taskID, approvalID: aid, decision: decision, sure: sure) }
             catch { append("approval send failed: \(error.localizedDescription)") }
         }
     }

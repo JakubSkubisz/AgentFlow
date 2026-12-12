@@ -33,6 +33,10 @@ _ADDED_COLUMNS = {
                    # Phase 2 (ADR 0011): cleanup kept apart from the original transcript.
                    "cleaned_text": "TEXT", "cleanup_status": "VARCHAR(16)", "vocabulary": "JSON"},
     # Phase 4 (ADR 0009): Claude Code tasks run by the desktop bridge.
+    # Phase 5 (ADR 0012): accounts.
+    "devices": {"account_id": "VARCHAR(32)"},
+    "pairing_requests": {"kind": "VARCHAR(8) DEFAULT 'watch'", "account_id": "VARCHAR(32)"},
+    "approvals": {"risky": "BOOLEAN DEFAULT 0"},
     "tasks": {"project": "VARCHAR(64)", "step": "VARCHAR(120)", "cost_usd": "FLOAT", "claimed_at": "DATETIME"},
 }
 

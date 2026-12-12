@@ -2,24 +2,29 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var c: Coordinator
+    @State private var signingOut = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Server") {
-                    TextField("https://….trycloudflare.com", text: $c.serverURL)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    if let code = c.pairingCode {
-                        Text("Pairing code: \(code)").font(.title2.monospacedDigit())
-                    }
-                    if c.isPaired {
-                        Button("Unpair", role: .destructive) { c.unpair() }
+                Section("Account") {
+                    if c.accountID == nil {
+                        NavigationLink("Sign in with email") { SignInView() }
                     } else {
-                        Button("Pair with server") { c.pair() }
-                            .disabled(c.pairingCode != nil || !c.serverURL.hasPrefix("https://"))
+                        NavigationLink { DevicesView() } label: { Label("Devices", systemImage: "applewatch") }
+                        NavigationLink { RiskyCommandsView() } label: {
+                            Label("Risky commands", systemImage: "exclamationmark.shield")
+                        }
+                        NavigationLink { AlwaysAllowedView() } label: {
+                            Label("Always-allowed commands", systemImage: "checkmark.shield")
+                        }
+                        Button("Sign out", role: .destructive) { signingOut = true }
                     }
+                }
+                .confirmationDialog("Sign out of AgentFlow?", isPresented: $signingOut, titleVisibility: .visible) {
+                    Button("Sign out", role: .destructive) { c.unpair() }
+                } message: {
+                    Text("Your thoughts stay on this iPhone. Sign in again with your email.")
                 }
                 Section("Claude") {
                     NavigationLink {
@@ -59,6 +64,12 @@ struct ContentView: View {
                     Button(c.isRecording ? "Stop" : "Record (phone test)") { c.toggleRecording() }
                         .foregroundStyle(c.isRecording ? .red : .accentColor)
                     if !c.lastTranscript.isEmpty { Text(c.lastTranscript) }
+                }
+                Section("Server (developer)") {
+                    TextField("https://….ts.net", text: $c.serverURL)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                 }
                 Section("Log") {
                     ForEach(Array(c.log.reversed().enumerated()), id: \.offset) { _, line in

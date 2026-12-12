@@ -18,7 +18,7 @@ from __future__ import annotations
 import datetime as dt
 import threading
 import time
-from typing import List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -27,7 +27,8 @@ from sqlalchemy.orm import Session
 
 from ..agents import TERMINAL_STATES, TaskState, watch_clip
 from ..deps import get_auth, get_db
-from ..models import Approval, Task, utcnow
+from ..models import Account, AllowRule, Approval, Device, Task, utcnow
+from ..risk import is_risky
 from ..security import SCOPE_BRIDGE, AuthContext, audit
 from .tasks import settle_approval
 
@@ -35,19 +36,24 @@ router = APIRouter(prefix="/v0/bridge", tags=["bridge"])
 
 
 class BridgeState:
-    """Liveness of the (single, Phase 4) bridge, in memory."""
+    """Liveness of each account's bridge (one Mac per account, Phase 5), in memory.
+    Keyed by account id; None is the pre-account single-operator setup."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self.last_seen: Optional[float] = None
-        self.projects: List[str] = []
+        self._seen: Dict[Optional[str], Tuple[float, List[str]]] = {}
 
-    def beat(self, projects: List[str]) -> None:
+    def beat(self, account: Optional[str], projects: List[str]) -> None:
         with self._lock:
-            self.last_seen, self.projects = time.monotonic(), list(projects)
+            self._seen[account] = (time.monotonic(), list(projects))
 
-    def online(self, within_s: float) -> bool:
-        return self.last_seen is not None and time.monotonic() - self.last_seen < within_s
+    def online(self, account: Optional[str], within_s: float) -> bool:
+        s = self._seen.get(account)
+        return s is not None and time.monotonic() - s[0] < within_s
+
+    def projects(self, account: Optional[str]) -> List[str]:
+        s = self._seen.get(account)
+        return list(s[1]) if s else []
 
 
 class HeartbeatIn(BaseModel):
@@ -78,10 +84,17 @@ def _bridge(ctx: AuthContext) -> AuthContext:
     return ctx
 
 
-def _task(db: Session, task_id: str) -> Task:
+def _same_account(db: Session, ctx: AuthContext, t: Optional[Task]) -> bool:
+    owner = db.get(Device, t.device_id) if t is not None else None
+    return owner is not None and owner.account_id == ctx.device.account_id
+
+
+def _task(db: Session, task_id: str, ctx: AuthContext) -> Task:
     t = db.get(Task, task_id)
-    # The bridge only sees Claude Code tasks and the Ask Claude tasks it claimed itself.
-    if t is None or not (t.agent in ("claude_code", "dictate") or t.claimed_at is not None):
+    # The bridge only sees its own account's Claude Code / dictation tasks and the Ask
+    # Claude tasks it claimed itself (Phase 5: never another account's).
+    if t is None or not (t.agent in ("claude_code", "dictate") or t.claimed_at is not None) \
+            or not _same_account(db, ctx, t):
         raise HTTPException(status_code=404, detail="not_found")
     return t
 
@@ -94,7 +107,7 @@ def _status(t: Task) -> dict:
 def heartbeat(body: HeartbeatIn, request: Request, ctx: AuthContext = Depends(get_auth)) -> dict:
     _bridge(ctx)
     names = [p[:64] for p in body.projects]
-    request.app.state.bridge.beat(names)
+    request.app.state.bridge.beat(ctx.device.account_id, names)
     return {"ok": True, "online_for_s": request.app.state.settings.limits.bridge_offline_after_s}
 
 
@@ -103,18 +116,26 @@ def claim(request: Request, ctx: AuthContext = Depends(get_auth)):
     _bridge(ctx)
     sm = request.app.state.sessionmaker
     bridge = request.app.state.bridge
+    acct = ctx.device.account_id
     deadline = time.monotonic() + request.app.state.settings.limits.long_poll_s
     while True:
-        bridge.beat(bridge.projects)   # a waiting bridge is online
+        bridge.beat(acct, bridge.projects(acct))   # a waiting bridge is online
         with sm() as db:
             agents = ["claude_code", "dictate"] + (["claude"] if request.app.state.settings.agent == "bridge" else [])
-            t = db.scalar(select(Task).where(Task.agent.in_(agents), Task.status == TaskState.QUEUED.value)
+            owner = Device.account_id == acct if acct is not None else Device.account_id.is_(None)
+            t = db.scalar(select(Task).join(Device, Device.id == Task.device_id)
+                          .where(Task.agent.in_(agents), Task.status == TaskState.QUEUED.value, owner)
                           .order_by(Task.created_at).limit(1))
             if t is not None:
                 t.status, t.claimed_at, t.started_at = TaskState.RUNNING.value, utcnow(), utcnow()
                 audit(db, "task.claimed", device_id=ctx.device.id, detail={"task_id": t.id, "project": t.project})
                 db.commit()
-                return {"id": t.id, "agent": t.agent, "prompt": t.prompt, "project": t.project}
+                allow = []
+                if t.agent == "claude_code" and t.project:
+                    allow = [r.rule for r in db.scalars(select(AllowRule).where(
+                        AllowRule.account_id == acct if acct is not None else AllowRule.account_id.is_(None),
+                        AllowRule.project == t.project))]
+                return {"id": t.id, "agent": t.agent, "prompt": t.prompt, "project": t.project, "allow": allow}
         if time.monotonic() >= deadline:
             return Response(status_code=204)
         time.sleep(0.3)
@@ -123,14 +144,14 @@ def claim(request: Request, ctx: AuthContext = Depends(get_auth)):
 @router.get("/tasks/{task_id}")
 def task_status(task_id: str, ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> dict:
     _bridge(ctx)
-    return _status(_task(db, task_id))
+    return _status(_task(db, task_id, ctx))
 
 
 @router.post("/tasks/{task_id}/progress")
 def progress(task_id: str, body: ProgressIn, ctx: AuthContext = Depends(get_auth),
              db: Session = Depends(get_db)) -> dict:
     _bridge(ctx)
-    t = _task(db, task_id)
+    t = _task(db, task_id, ctx)
     if t.status not in TERMINAL_STATES:
         t.step = body.step
         db.commit()
@@ -141,17 +162,26 @@ def progress(task_id: str, body: ProgressIn, ctx: AuthContext = Depends(get_auth
 def request_approval(task_id: str, body: ApprovalIn, request: Request,
                      ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> dict:
     _bridge(ctx)
-    t = _task(db, task_id)
+    t = _task(db, task_id, ctx)
     if t.status in TERMINAL_STATES:
         raise HTTPException(status_code=409, detail=f"task_{t.status}")
     ttl = request.app.state.settings.limits.approval_ttl_s
-    a = Approval(task_id=t.id, tool=body.tool, title=body.title, detail=body.detail,
+    risky = is_risky(body.tool, body.detail)
+    a = Approval(task_id=t.id, tool=body.tool, title=body.title, detail=body.detail, risky=risky,
                  expires_at=utcnow() + dt.timedelta(seconds=ttl))
     db.add(a)
     db.flush()
+    acct = db.get(Account, ctx.device.account_id) if ctx.device.account_id else None
+    if risky and acct is not None and acct.risky_mode == "block":
+        # The user chose on the phone that risky commands are never approved from the watch.
+        a.status, a.decided_at = "blocked", utcnow()
+        audit(db, "approval.blocked", device_id=t.device_id,
+              detail={"task_id": t.id, "approval_id": a.id, "tool": body.tool})
+        db.commit()
+        return {"id": a.id, "status": a.status, "expires_in_s": 0}
     t.status = TaskState.AWAITING_APPROVAL.value
     audit(db, "approval.requested", device_id=t.device_id,
-          detail={"task_id": t.id, "approval_id": a.id, "tool": body.tool})
+          detail={"task_id": t.id, "approval_id": a.id, "tool": body.tool, "risky": risky})
     db.commit()
     return {"id": a.id, "status": a.status, "expires_in_s": ttl}
 
@@ -164,7 +194,7 @@ def wait_approval(approval_id: str, request: Request, ctx: AuthContext = Depends
     while True:
         with sm() as db:
             a = db.get(Approval, approval_id)
-            if a is None:
+            if a is None or not _same_account(db, ctx, db.get(Task, a.task_id)):
                 raise HTTPException(status_code=404, detail="not_found")
             settle_approval(a)
             t = db.get(Task, a.task_id)
@@ -187,7 +217,7 @@ def wait_approval(approval_id: str, request: Request, ctx: AuthContext = Depends
 def finish(task_id: str, body: FinishIn, ctx: AuthContext = Depends(get_auth),
            db: Session = Depends(get_db)) -> dict:
     _bridge(ctx)
-    t = _task(db, task_id)
+    t = _task(db, task_id, ctx)
     if t.status in TERMINAL_STATES:
         return _status(t)   # cancelled meanwhile: drop the result
     t.finished_at, t.cost_usd, t.model, t.provider = utcnow(), body.cost_usd, body.model, "users-claude-code"

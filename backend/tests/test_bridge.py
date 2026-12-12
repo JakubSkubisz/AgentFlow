@@ -52,7 +52,7 @@ def test_full_flow_with_approval(settings, transcriber):
     beat(client, b)
     tid = ask_code(client, auth).json()["id"]
     claimed = client.post("/v0/bridge/claim", headers=b).json()
-    assert claimed == {"id": tid, "agent": "claude_code", "prompt": "add a readme", "project": "sandbox"}
+    assert claimed == {"id": tid, "agent": "claude_code", "prompt": "add a readme", "project": "sandbox", "allow": []}
     assert client.post(f"/v0/bridge/tasks/{tid}/progress", json={"step": "Editing README.md"}, headers=b).json()["status"] == "running"
     aid = client.post(f"/v0/bridge/tasks/{tid}/approvals",
                       json={"tool": "Bash", "title": "Run the tests", "detail": "pytest -q"}, headers=b).json()["id"]
@@ -138,7 +138,8 @@ def test_unknown_project_and_claude_tasks_not_claimable(settings, transcriber):
 def test_bridge_offline_after_silence(settings, transcriber):
     app, client, auth, b = fast_app(settings, transcriber, bridge_offline_after_s=60)
     beat(client, b)
-    app.state.bridge.last_seen -= 61
+    seen, names = app.state.bridge._seen[None]
+    app.state.bridge._seen[None] = (seen - 61, names)
     assert ask_code(client, auth).status_code == 503
 
 
@@ -151,7 +152,7 @@ def test_ask_claude_goes_to_the_users_mac(settings, transcriber):
     beat(client, b)
     tid = ask("ask-key-0002").json()["id"]
     claimed = client.post("/v0/bridge/claim", headers=b).json()
-    assert claimed == {"id": tid, "agent": "claude", "prompt": "boil an egg?", "project": None}
+    assert claimed == {"id": tid, "agent": "claude", "prompt": "boil an egg?", "project": None, "allow": []}
     client.post(f"/v0/bridge/tasks/{tid}/finish", headers=b, json={
         "ok": True, "summary": "6 minutes", "answer": "About **6 minutes**.", "model": "claude-opus-5-5"})
     done = client.get(f"/v0/tasks/{tid}", headers=auth).json()
@@ -175,6 +176,6 @@ def test_dictate_goes_to_the_mac(settings, transcriber):
     beat(client, b)
     tid = send("dict-key-0002").json()["id"]
     assert client.post("/v0/bridge/claim", headers=b).json() == {
-        "id": tid, "agent": "dictate", "prompt": "Hello there", "project": None}
+        "id": tid, "agent": "dictate", "prompt": "Hello there", "project": None, "allow": []}
     client.post(f"/v0/bridge/tasks/{tid}/finish", headers=b, json={"ok": True, "summary": "Typed on your Mac"})
     assert client.get(f"/v0/tasks/{tid}", headers=auth).json()["summary"] == "Typed on your Mac"

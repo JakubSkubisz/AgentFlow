@@ -22,6 +22,9 @@ class Limits:
     pairing_ttl_s: int = 300
     requests_per_minute_per_device: int = 120
     pairing_requests_per_minute_per_ip: int = 10
+    email_codes_per_10_min: int = 3           # per address (Phase 5)
+    email_code_ttl_s: int = 600
+    email_code_attempts: int = 5
     tasks_per_hour_per_device: int = 60       # agent requests (Phase 3), a cost guard
     max_prompt_chars: int = 4000
     agent_concurrency: int = 2
@@ -51,6 +54,10 @@ class Settings:
     cleanup: str = "off"
     cleanup_model: str = "gpt-6-luna"
     claude_effort: str = "low"
+    # Sign-in codes (Phase 5, ADR 0012): "mock" prints the code to the server log; "resend" emails it.
+    mailer: str = "mock"
+    resend_api_key: str = ""
+    mail_from: str = ""
     limits: Limits = field(default_factory=Limits)
 
     @classmethod
@@ -70,4 +77,7 @@ class Settings:
             cleanup=os.environ.get("AGENTFLOW_CLEANUP", "openai"),
             cleanup_model=os.environ.get("AGENTFLOW_CLEANUP_MODEL", "gpt-6-luna"),
             claude_effort=os.environ.get("AGENTFLOW_CLAUDE_EFFORT", "low"),
+            mailer=os.environ.get("AGENTFLOW_MAILER", "mock"),
+            resend_api_key=os.environ.get("RESEND_API_KEY", ""),
+            mail_from=os.environ.get("AGENTFLOW_MAIL_FROM", ""),
         )

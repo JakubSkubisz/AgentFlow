@@ -12,6 +12,8 @@ from __future__ import annotations
 import datetime as dt
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from typing import Literal
+
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,6 +28,8 @@ from ..security import (
     issue_token,
     new_pairing_code,
     new_token,
+    revoke_device,
+    SCOPE_BRIDGE,
 )
 
 router = APIRouter(prefix="/v0/pairing", tags=["pairing"], dependencies=[Depends(https_only)])
@@ -34,6 +38,7 @@ router = APIRouter(prefix="/v0/pairing", tags=["pairing"], dependencies=[Depends
 class StartIn(BaseModel):
     device_label: str = Field(min_length=1, max_length=64)
     device_model: str = Field(min_length=1, max_length=64)
+    kind: Literal["watch", "mac"] = "watch"     # mac: the desktop bridge (Phase 5)
 
 
 class ClaimIn(BaseModel):
@@ -67,7 +72,8 @@ def start(body: StartIn, request: Request, db: Session = Depends(get_db)) -> dic
         code=_unique_active_code(db),
         claim_secret_hash=hash_secret(secret),
         device_label=body.device_label,
-        device_model=body.device_model,
+        device_model="bridge" if body.kind == "mac" else body.device_model,
+        kind=body.kind,
         expires_at=utcnow() + dt.timedelta(seconds=ttl),
     )
     db.add(pr)
@@ -92,10 +98,18 @@ def claim(body: ClaimIn, request: Request, db: Session = Depends(get_db)) -> dic
         return {"status": "pending"}
 
     settings = request.app.state.settings
-    device = Device(label=pr.device_label, model=pr.device_model)
+    if pr.kind == "mac" and pr.account_id is not None:
+        # One Mac per account (ADR 0009): a newly paired Mac replaces the earlier one.
+        for old in db.scalars(select(Device).where(Device.account_id == pr.account_id,
+                                                   Device.model == "bridge", Device.revoked_at.is_(None))):
+            revoke_device(db, old.id)
+    device = Device(label=pr.device_label, model=pr.device_model, account_id=pr.account_id)
     db.add(device)
     db.flush()
-    token = issue_token(db, device, settings.token_ttl_days)
+    if pr.kind == "mac":
+        token, ttl = issue_token(db, device, 90, scopes=SCOPE_BRIDGE), 90
+    else:
+        token, ttl = issue_token(db, device, settings.token_ttl_days), settings.token_ttl_days
     pr.claimed_at = utcnow()
     audit(db, "pairing.claimed", device_id=device.id, detail={"pairing_id": pr.id}, ip=ip)
     db.commit()
@@ -103,7 +117,7 @@ def claim(body: ClaimIn, request: Request, db: Session = Depends(get_db)) -> dic
         "status": "paired",
         "device_id": device.id,
         "token": token,
-        "token_ttl_days": settings.token_ttl_days,
+        "token_ttl_days": ttl,
     }
 
 

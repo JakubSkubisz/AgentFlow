@@ -149,13 +149,13 @@ class PairView extends WatchUi.View {
         if (Api.isPaired()) {
             Theme.check(dc, cx, h * 42 / 100, w * 10 / 100, Theme.GREEN_TEXT);
             Theme.text(dc, cx, h * 60 / 100, Gfx.FONT_MEDIUM, "Paired", Theme.FG);
-            Theme.wrapped(dc, cx, h * 76 / 100, w * 66 / 100, h * 14 / 100, Gfx.FONT_XTINY, "To unpair, revoke this watch on the server", Theme.MUTED);
+            Theme.wrapped(dc, cx, h * 76 / 100, w * 66 / 100, h * 14 / 100, Gfx.FONT_XTINY, "To unpair, remove it on your phone: Setup, Devices", Theme.MUTED);
             return;
         }
         if (_pairing.code != null) {
             Theme.text(dc, cx, h * 40 / 100, Gfx.FONT_XTINY, "Pairing code", Theme.MUTED);
             Theme.text(dc, cx, h * 52 / 100, Gfx.FONT_NUMBER_MEDIUM, _pairing.code, Theme.FG);
-            Theme.wrapped(dc, cx, h * 72 / 100, w * 66 / 100, h * 14 / 100, Gfx.FONT_XTINY, "Confirm this code on the server", Theme.MUTED);
+            Theme.wrapped(dc, cx, h * 72 / 100, w * 66 / 100, h * 14 / 100, Gfx.FONT_XTINY, "Enter it on your phone: Setup, Devices", Theme.MUTED);
         } else {
             Theme.wrapped(dc, cx, h * 50 / 100, w * 70 / 100, h * 30 / 100, Gfx.FONT_SMALL, _pairing.status.length() > 0 ? _pairing.status : "Starting…", Theme.FG);
         }

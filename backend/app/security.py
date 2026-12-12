@@ -25,7 +25,9 @@ SCOPE_AUDIO_UPLOAD = "audio:upload"
 SCOPE_DIAGNOSTICS = "diagnostics"
 SCOPE_AGENT_ASK = "agent:ask"
 SCOPE_BRIDGE = "bridge:run"   # the desktop bridge only (ADR 0009); never on watch/phone tokens
+SCOPE_ACCOUNT = "account:manage"   # the phone signed in by email (Phase 5): devices, settings
 DEFAULT_SCOPES = f"{SCOPE_AUDIO_UPLOAD} {SCOPE_DIAGNOSTICS} {SCOPE_AGENT_ASK}"
+PHONE_SCOPES = f"{DEFAULT_SCOPES} {SCOPE_ACCOUNT}"
 
 
 def sha256_hex(data: bytes) -> str:

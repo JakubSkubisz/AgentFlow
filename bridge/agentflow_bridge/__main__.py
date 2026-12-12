@@ -7,7 +7,7 @@ import sys
 
 import httpx
 
-from . import claude_cli, config
+from . import claude_cli, config, pairing
 from .api import Server
 from .runner import TaskRun
 
@@ -28,6 +28,7 @@ async def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     cfg = config.load()
     server = Server(cfg.server, cfg.token())
+    await pairing.rotate_if_old(server, cfg.token_file, log)
     names = list(cfg.projects)
     log.info("bridge up: server %s, folders %s, model %s, cap $%g/task",
              cfg.server, ", ".join(f"{n}={p}" for n, p in cfg.projects.items()),
@@ -51,7 +52,8 @@ async def main() -> int:
                 backoff = 1.0
             except httpx.HTTPStatusError as e:
                 if e.response.status_code in (401, 403):
-                    log.error("server refused the bridge token (%s); reissue it", e.response.status_code)
+                    log.error("server refused this Mac's token (%s): it was removed or expired. "
+                              "Pair again: scripts/pair-mac.sh", e.response.status_code)
                     return 2
                 log.warning("claim failed: %s", e)
                 task = None
@@ -71,5 +73,10 @@ async def main() -> int:
         await server.close()
 
 
+def pair_main() -> int:
+    cfg = config.load()
+    return 0 if pairing.pair(cfg.server, cfg.token_file) else 1
+
+
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main()))
+    sys.exit(pair_main() if sys.argv[1:] == ["pair"] else asyncio.run(main()))

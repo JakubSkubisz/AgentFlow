@@ -221,3 +221,61 @@ def test_dictate_can_be_turned_off(cfg):
 def test_dictation_is_one_line():
     from agentflow_bridge.dictate import one_line
     assert one_line("rm -rf build\nls\n") == "rm -rf build ls"
+
+
+# ---- Phase 5 (ADR 0012) ----
+
+def test_always_allow_rules_reach_claude_code_and_unsafe_ones_are_dropped(cfg):
+    t = TaskRun(cfg, FakeServer(), {"id": "t5", "prompt": "x", "project": "sandbox",
+                                    "allow": ["Bash(pytest -q)", "Bash(rm -rf *)", "Bash(a; b)", "Read(**)", 7]})
+    settings = json.loads(t.args("/tmp/s")[t.args("/tmp/s").index("--settings") + 1])
+    assert settings["permissions"]["allow"] == ["Bash(pytest -q)"]
+    assert settings["permissions"]["deny"]          # deny rules still there, and win
+
+
+def test_blocked_risky_command_stops_the_task(cfg):
+    s = FakeServer(decisions=["blocked"])
+    reply = asyncio.run(TaskRun(cfg, s, {"id": "t6", "prompt": "x", "project": "sandbox"})
+                        .decide("Bash", {"command": "rm -rf build"}))
+    assert reply["behavior"] == "deny" and "block risky" in reply["message"]
+
+
+def test_pair_mac_writes_a_private_token(tmp_path):
+    import httpx
+    from agentflow_bridge import pairing
+    calls = []
+
+    def handler(req):
+        calls.append(req.url.path)
+        if req.url.path == "/v0/pairing/start":
+            assert json.loads(req.content)["kind"] == "mac"
+            return httpx.Response(200, json={"pairing_id": "p" * 32, "code": "123456",
+                                             "claim_secret": "s" * 20, "expires_in_s": 300})
+        n = calls.count("/v0/pairing/claim")
+        return httpx.Response(200, json={"status": "pending"} if n < 2 else
+                              {"status": "paired", "device_id": "d", "token": "secret-token", "token_ttl_days": 90})
+
+    out = []
+    c = httpx.Client(base_url="https://x.test", transport=httpx.MockTransport(handler))
+    f = tmp_path / "dir" / "bridge-token"
+    assert pairing.pair("https://x.test", f, out=out.append, sleep=lambda s: None, client=c)
+    assert f.read_text() == "secret-token\n" and (f.stat().st_mode & 0o777) == 0o600
+    assert "123456" in out[0] and "secret-token" not in " ".join(out)
+
+
+def test_old_token_is_rotated(tmp_path):
+    import logging, os
+    from agentflow_bridge import pairing
+    f = tmp_path / "t"
+    f.write_text("old\n")
+    os.utime(f, (0, 0))
+
+    class S:
+        token = None
+        async def rotate(self): return "new"
+        def use_token(self, t): self.token = t
+
+    s = S()
+    asyncio.run(pairing.rotate_if_old(s, f, logging.getLogger("t")))
+    assert f.read_text() == "new\n" and s.token == "new"
+    asyncio.run(pairing.rotate_if_old(s, f, logging.getLogger("t")))   # fresh now: no second rotation

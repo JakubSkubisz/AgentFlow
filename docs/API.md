@@ -38,3 +38,19 @@ Supported formats: `ogg/opus`, `wav/lpcm` (watch), `m4a/aac` (phone).
 - `POST /v0/recordings` accepts `vocabulary`: up to 50 strings of 1–40 characters, used as spelling hints and erased with the transcript.
 - Recording responses add `cleaned` (a tidied copy, or null) and `cleanup` (`cleaned` | `unchanged` | `rejected` | `failed`). `transcript` is always the original.
 - `POST /v0/tasks` accepts `"agent": "dictate"`: the user's bridge pastes the text at the Mac's cursor. Returns 503 `mac_offline` if no bridge is connected.
+
+## Phase 5: accounts and approvals (ADR 0012)
+- `POST /v0/auth/email/start` `{email}` → `{"sent": true}` (always). Returns 429 when rate limited.
+- `POST /v0/auth/email/verify` `{email, code, device_label, device_model}` → `{account_id, device_id, token, token_ttl_days, new_account}`.
+  - Errors: 401 `wrong_code`, 410 `code_expired`, 429 `too_many_tries`.
+  - An optional pre-account `Authorization` header moves that phone's earlier devices into the account.
+- `GET /v0/account` (scope `account:manage`) → `{account_id, risky_mode, devices[], allow_rules[]}`.
+- `PUT /v0/account/settings` `{risky_mode: confirm|block}`.
+- `DELETE /v0/account/devices/{id}`, `DELETE /v0/account/allow-rules/{id}`.
+- `POST /v0/pairing/start` now takes an optional `kind: watch|mac`. `POST /v0/pairing/confirm` `{code}` is called by the signed-in phone and returns `{kind, label}`.
+- `POST /v0/tokens/rotate` → `{token, token_ttl_days}`. The old token stops after 5 minutes.
+- Approvals in a task view add `risky` and `can_always`.
+- `POST /v0/tasks/{id}/approvals/{aid}` takes `decision: allow|deny|always` and `sure: bool`.
+  - Returns 409 `confirm_risky` for a risky allow without `sure`.
+  - Returns 422 `always_not_offered` when Always isn't offered for that prompt.
+- Bridge: `claim` adds `allow` (exact rules for that folder). An approval can come back `blocked`.

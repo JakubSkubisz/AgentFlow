@@ -128,13 +128,17 @@ final class BackendClient {
         let title: String?
         let detail: String?
         let expires_in_s: Int?
+        /// Phase 5 (ADR 0012): needs "Are you sure?" on the watch; can't be always-allowed.
+        let risky: Bool?
+        let can_always: Bool?
     }
 
-    /// Answers a Claude Code permission prompt (Phase 4, ADR 0009).
-    func decide(taskID: String, approvalID: String, allow: Bool) async throws {
+    /// Answers a Claude Code permission prompt (Phase 4, ADR 0009). decision: allow | deny |
+    /// always; `sure` is the watch's "Are you sure?" for risky commands.
+    func decide(taskID: String, approvalID: String, decision: String, sure: Bool) async throws {
         struct R: Decodable { let status: String }
         let _: R = try await json("POST", "/v0/tasks/\(taskID)/approvals/\(approvalID)",
-                                  body: ["decision": allow ? "allow" : "deny"])
+                                  body: ["decision": decision, "sure": sure])
     }
 
     /// Asks an agent. The idempotency key makes a retried request the same task (never billed twice).
@@ -182,7 +186,7 @@ final class BackendClient {
         session.dataTask(with: req).resume()
     }
 
-    private func request(_ method: String, _ path: String, auth: Bool = true) throws -> URLRequest {
+    func request(_ method: String, _ path: String, auth: Bool = true) throws -> URLRequest {
         guard let base = baseURL, base.scheme == "https" else { throw APIError(status: 0, body: "Server URL must be https://") }
         var req = URLRequest(url: base.appendingPathComponent(path))
         req.httpMethod = method
@@ -193,7 +197,7 @@ final class BackendClient {
         return req
     }
 
-    private func json<T: Decodable>(_ method: String, _ path: String, body: [String: Any],
+    func json<T: Decodable>(_ method: String, _ path: String, body: [String: Any],
                                     auth: Bool = true, extraHeaders: [String: String] = [:]) async throws -> T {
         var req = try request(method, path, auth: auth)
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -204,7 +208,7 @@ final class BackendClient {
         return try JSONDecoder().decode(T.self, from: data)
     }
 
-    private func check(_ resp: URLResponse, _ data: Data) throws {
+    func check(_ resp: URLResponse, _ data: Data) throws {
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             throw APIError(status: status, body: String(decoding: data, as: UTF8.self))

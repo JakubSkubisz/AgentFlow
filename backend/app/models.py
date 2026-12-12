@@ -30,9 +30,44 @@ class Base(DeclarativeBase):
     pass
 
 
+class Account(Base):
+    """One person (Phase 5, ADR 0012). Only a hash of the email is kept: enough to sign in
+    again, not enough to read the address back."""
+
+    __tablename__ = "accounts"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    email_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    risky_mode: Mapped[str] = mapped_column(String(12), default="confirm")   # confirm | block
+
+
+class EmailCode(Base):
+    __tablename__ = "email_codes"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    email_hash: Mapped[str] = mapped_column(String(64), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    used_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+
+
+class AllowRule(Base):
+    """'Always allow' chosen on the watch for one exact, non-risky command in one folder.
+    Handed to Claude Code as a native permission allow rule; removable on the phone."""
+
+    __tablename__ = "allow_rules"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    account_id: Mapped[Optional[str]] = mapped_column(String(32), index=True, nullable=True)
+    project: Mapped[str] = mapped_column(String(64))
+    rule: Mapped[str] = mapped_column(String(260))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class Device(Base):
     __tablename__ = "devices"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    account_id: Mapped[Optional[str]] = mapped_column(String(32), index=True, nullable=True)
     label: Mapped[str] = mapped_column(String(64))
     model: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
@@ -46,6 +81,8 @@ class PairingRequest(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     code: Mapped[str] = mapped_column(String(6), index=True)
     claim_secret_hash: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(8), default="watch")          # watch | mac
+    account_id: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     device_label: Mapped[str] = mapped_column(String(64))
     device_model: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
@@ -140,6 +177,7 @@ class Approval(Base):
     expires_at: Mapped[dt.datetime] = mapped_column(DateTime)
     decided_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
     decided_by: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)   # device id
+    risky: Mapped[bool] = mapped_column(default=False)                  # Phase 5: "Are you sure?"
 
 
 class Chunk(Base):

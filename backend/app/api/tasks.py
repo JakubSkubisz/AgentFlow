@@ -21,7 +21,8 @@ from sqlalchemy.orm import Session
 
 from ..agents import TERMINAL_STATES, TaskState
 from ..deps import get_auth, get_db
-from ..models import Approval, Task, utcnow
+from ..models import Approval, Task, utcnow, AllowRule
+from ..risk import always_rule
 from ..security import SCOPE_AGENT_ASK, AuthContext, audit
 
 router = APIRouter(prefix="/v0/tasks", tags=["tasks"])
@@ -35,7 +36,8 @@ class CreateIn(BaseModel):
 
 
 class DecisionIn(BaseModel):
-    decision: Literal["allow", "deny"]
+    decision: Literal["allow", "deny", "always"]
+    sure: bool = False     # risky prompts: the watch's "Are you sure?" was answered Yes
 
 
 def settle_approval(a: Approval) -> Approval:
@@ -70,7 +72,8 @@ def _view(t: Task, approval: Optional[Approval] = None) -> dict:
         "cost_usd": t.cost_usd,
         "approval": None if approval is None else {
             "id": approval.id, "tool": approval.tool, "title": approval.title,
-            "detail": approval.detail, "expires_in_s": left,
+            "detail": approval.detail, "expires_in_s": left, "risky": bool(approval.risky),
+            "can_always": bool(t.project) and always_rule(approval.tool, approval.detail or "") is not None,
         },
     }
 
@@ -131,13 +134,15 @@ def create(
     project = None
     # dictate (Phase 2, ADR 0011): typed at the cursor on the user's Mac by the bridge.
     via_bridge = body.agent in ("claude_code", "dictate") or settings.agent == "bridge"
+    acct = ctx.device.account_id          # Phase 5: only this account's own Mac
     if via_bridge:
         bridge = request.app.state.bridge
-        if not bridge.online(settings.limits.bridge_offline_after_s):
+        if not bridge.online(acct, settings.limits.bridge_offline_after_s):
             raise HTTPException(status_code=503, detail="mac_offline")
     if body.agent == "claude_code":
-        project = body.project or (bridge.projects[0] if bridge.projects else None)
-        if project is None or project not in bridge.projects:
+        names = bridge.projects(acct)
+        project = body.project or (names[0] if names else None)
+        if project is None or project not in names:
             raise HTTPException(status_code=422, detail="unknown_project")
     t = Task(device_id=ctx.device.id, idempotency_key=idempotency_key, agent=body.agent,
              status=TaskState.QUEUED.value, prompt=prompt, project=project)
@@ -185,9 +190,24 @@ def decide(task_id: str, approval_id: str, body: DecisionIn,
     if a is None or a.task_id != t.id:
         raise HTTPException(status_code=404, detail="not_found")
     settle_approval(a)
-    wanted = "allowed" if body.decision == "allow" else "denied"
+    wanted = "denied" if body.decision == "deny" else "allowed"
+    rule = None
+    if a.status == "pending" and wanted == "allowed":
+        if a.risky and not body.sure:
+            raise HTTPException(status_code=409, detail="confirm_risky")
+        if body.decision == "always":
+            rule = always_rule(a.tool, a.detail or "")
+            if rule is None or not t.project:
+                raise HTTPException(status_code=422, detail="always_not_offered")
     if a.status == "pending":
         a.status, a.decided_at, a.decided_by = wanted, utcnow(), ctx.device.id
+        if rule is not None:
+            acct = ctx.device.account_id
+            same = select(AllowRule).where(AllowRule.project == t.project, AllowRule.rule == rule,
+                                           AllowRule.account_id == acct if acct else AllowRule.account_id.is_(None))
+            if db.scalar(same) is None:
+                db.add(AllowRule(account_id=acct, project=t.project, rule=rule))
+            audit(db, "allow_rule.added", device_id=ctx.device.id, detail={"project": t.project, "tool": a.tool})
         if t.status == TaskState.AWAITING_APPROVAL.value:
             t.status = TaskState.RUNNING.value
         audit(db, "approval.decided", device_id=ctx.device.id,

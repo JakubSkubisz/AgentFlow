@@ -9,7 +9,8 @@
 //                   transcript also carries "cleaned" => 0 | 1 (Phase 2: text was tidied)
 //                   {"type" => "answer" | "askError", "text" => String}  (Ask Claude, Phase 3)
 //                   {"type" => "step", "text" => String}  (Claude Code progress)
-//                   {"type" => "approval", "id" => String, "text" => String, "secs" => Number}
+//                   {"type" => "approval", "id" => String, "text" => String, "secs" => Number,
+//                    "risky" => 0|1, "always" => 0|1}  (Phase 5)
 // State texts the watch acts on: "recording", "transcribing", "queued" (no signal:
 // the capture waits on the phone), "waiting" (with "n" => captures waiting).
 using Toybox.Communications;
@@ -54,8 +55,9 @@ class PhoneMic {
         Communications.transmit({ "cmd" => "askCancel" }, null, new QuietListener());
     }
 
-    function decide(id, allow) {
-        Communications.transmit({ "cmd" => "approve", "id" => id, "allow" => allow ? 1 : 0 }, null, new QuietListener());
+    function decide(id, choice, sure) {
+        Communications.transmit({ "cmd" => "approve", "id" => id, "allow" => choice, "sure" => sure ? 1 : 0 },
+                                null, new QuietListener());
     }
 
     hidden function _send(cmd) {
@@ -89,7 +91,8 @@ class PhoneMic {
             var secs = d["secs"];
             if (id instanceof Lang.String) {
                 _session.onApproval(id, text instanceof Lang.String ? text : "Run a command",
-                                    secs instanceof Lang.Number ? secs : 120);
+                                    secs instanceof Lang.Number ? secs : 120,
+                                    d["risky"] == 1, d["always"] == 1);
             }
         } else if ("askError".equals(type)) {
             _session.onAskError(text instanceof Lang.String ? text : "Claude couldn't answer.");

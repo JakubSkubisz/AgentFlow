@@ -36,7 +36,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StartIn"
+                "$ref": "#/components/schemas/app__api__pairing__StartIn"
               }
             }
           },
@@ -94,6 +94,456 @@
                   "additionalProperties": true,
                   "type": "object",
                   "title": "Response Claim V0 Pairing Claim Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/auth/email/start": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Start",
+        "operationId": "start_v0_auth_email_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__api__accounts__StartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Start V0 Auth Email Start Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/auth/email/verify": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Verify",
+        "operationId": "verify_v0_auth_email_verify_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Verify V0 Auth Email Verify Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/account": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Account",
+        "operationId": "account_v0_account_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Account V0 Account Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/account/settings": {
+      "put": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Set Settings",
+        "operationId": "set_settings_v0_account_settings_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Set Settings V0 Account Settings Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/account/devices/{device_id}": {
+      "delete": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Remove Device",
+        "operationId": "remove_device_v0_account_devices__device_id__delete",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Remove Device V0 Account Devices  Device Id  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/account/allow-rules/{rule_id}": {
+      "delete": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Remove Rule",
+        "operationId": "remove_rule_v0_account_allow_rules__rule_id__delete",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Rule Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Remove Rule V0 Account Allow Rules  Rule Id  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/pairing/confirm": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Confirm",
+        "description": "Replaces typing `pair-confirm` on the server: the code shown on the watch or Mac is\nentered on the signed-in phone, and the new device joins that phone's account.",
+        "operationId": "confirm_v0_pairing_confirm_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Confirm V0 Pairing Confirm Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/tokens/rotate": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Rotate",
+        "description": "A new token with the same scopes. The old one keeps working for 5 minutes so a reply\nlost on the way doesn't lock the device out.",
+        "operationId": "rotate_v0_tokens_rotate_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Rotate V0 Tokens Rotate Post"
                 }
               }
             }
@@ -1572,15 +2022,37 @@
         ],
         "title": "CompleteIn"
       },
+      "ConfirmIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 6,
+            "minLength": 6,
+            "pattern": "^\\d{6}$",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "ConfirmIn"
+      },
       "DecisionIn": {
         "properties": {
           "decision": {
             "type": "string",
             "enum": [
               "allow",
-              "deny"
+              "deny",
+              "always"
             ],
             "title": "Decision"
+          },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "default": false
           }
         },
         "type": "object",
@@ -1701,27 +2173,22 @@
         ],
         "title": "ProgressIn"
       },
-      "StartIn": {
+      "SettingsIn": {
         "properties": {
-          "device_label": {
+          "risky_mode": {
             "type": "string",
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Device Label"
-          },
-          "device_model": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Device Model"
+            "enum": [
+              "confirm",
+              "block"
+            ],
+            "title": "Risky Mode"
           }
         },
         "type": "object",
         "required": [
-          "device_label",
-          "device_model"
+          "risky_mode"
         ],
-        "title": "StartIn"
+        "title": "SettingsIn"
       },
       "ValidationError": {
         "properties": {
@@ -1762,6 +2229,89 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerifyIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 6,
+            "minLength": 6,
+            "pattern": "^\\d{6}$",
+            "title": "Code"
+          },
+          "device_label": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Device Label"
+          },
+          "device_model": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Device Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "code",
+          "device_label",
+          "device_model"
+        ],
+        "title": "VerifyIn"
+      },
+      "app__api__accounts__StartIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "StartIn"
+      },
+      "app__api__pairing__StartIn": {
+        "properties": {
+          "device_label": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Device Label"
+          },
+          "device_model": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Device Model"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "watch",
+              "mac"
+            ],
+            "title": "Kind",
+            "default": "watch"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_label",
+          "device_model"
+        ],
+        "title": "StartIn"
       },
       "app__api__recordings__CreateIn": {
         "properties": {

@@ -94,11 +94,15 @@ class AnswerDelegate extends WatchUi.BehaviorDelegate {
 // Claude Code permission prompt (ADR 0009). Allow needs two presses; Back or no
 // answer denies. The server also denies on expiry, so the watch can't be the weak link.
 class AskApprovalView extends WatchUi.View {
-    var armed = false;
+    // Steps: 0 = ask, 1 = armed ("press again"), 2 = "Are you sure?" (risky only, Phase 5)
+    var step = 0;
+    var choice = 1;            // 1 allow once, 2 always allow (Phase 5)
     var allowX = 0;
     var denyX = 0;
     var btnY = 0;
     var btnW = 0;
+    var alwaysY = 0;
+    var alwaysW = 0;
     const BTN_H = 44;
     hidden var _timer = null;
     hidden var _left = 120;
@@ -123,42 +127,82 @@ class AskApprovalView extends WatchUi.View {
 
     function onTick() as Void {
         _left -= 1;
-        if (armed && _left <= _armedAt - 3) { armed = false; }
-        if (_left <= 0) { onHide(); Nav.session.decide(false); return; }
+        if (step > 0 && _left <= _armedAt - (step == 2 ? 10 : 3)) { step = 0; }   // un-arm if left alone
+        if (_left <= 0) { onHide(); Nav.session.decide(0, false); return; }
         WatchUi.requestUpdate();
     }
 
-    function allow() {
-        if (!armed) {
-            armed = true;
+    function canAlways() { return Nav.session.approvalAlways && !Nav.session.approvalRisky; }
+
+    // Start / the green button: press once to arm, again to confirm; risky ones then ask
+    // "Are you sure?" (Yes = the green button a third time).
+    function allow() { _press(1); }
+
+    function always() {
+        if (!canAlways() || step == 2) { return; }
+        _press(2);
+    }
+
+    hidden function _press(c) {
+        if (step == 0 || choice != c) {
+            step = 1;
+            choice = c;
             _armedAt = _left;
             WatchUi.requestUpdate();
             return;
         }
+        if (step == 1 && Nav.session.approvalRisky) {
+            step = 2;
+            _armedAt = _left;
+            Haptics.play(Haptics.APPROVAL);
+            WatchUi.requestUpdate();
+            return;
+        }
         onHide();
-        Nav.session.decide(true);
+        Nav.session.decide(choice, step == 2);
     }
 
     function deny() {
+        if (step == 2) { step = 0; WatchUi.requestUpdate(); return; }   // "No" on Are you sure?
         onHide();
-        Nav.session.decide(false);
+        Nav.session.decide(0, false);
     }
 
     function onUpdate(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cx = w / 2;
+        var s = Nav.session;
         btnW = w * 30 / 100;
-        btnY = h * 72 / 100;
+        btnY = h * 70 / 100;
         allowX = cx - btnW / 2 - 6;
         denyX = cx + btnW / 2 + 6;
+        alwaysY = h * 85 / 100;
+        alwaysW = w * 40 / 100;
         Theme.clear(dc);
-        Theme.text(dc, cx, h * 23 / 100, Gfx.FONT_XTINY, "Claude Code wants to", Theme.AMBER);
-        Theme.wrapped(dc, cx, h * 40 / 100, w * 74 / 100, h * 20 / 100, Gfx.FONT_SMALL, Nav.session.approvalText, Theme.FG);
-        Theme.text(dc, cx, h * 56 / 100, Gfx.FONT_XTINY, "Expires in " + Theme.mmss(_left * 1000), Theme.MUTED);
-        Theme.pill(dc, allowX, btnY, btnW, BTN_H, armed ? 0x97C459 : Theme.GREEN, armed ? "Confirm" : "Allow", armed ? 0x173404 : 0xEAF3DE);
+        if (step == 2) {
+            Theme.text(dc, cx, h * 20 / 100, Gfx.FONT_SMALL, "Are you sure?", Theme.RED);
+            Theme.wrapped(dc, cx, h * 41 / 100, w * 74 / 100, h * 22 / 100, Gfx.FONT_XTINY, s.approvalText, Theme.FG);
+            Theme.text(dc, cx, h * 56 / 100, Gfx.FONT_XTINY, "This can't easily be undone", Theme.AMBER);
+            Theme.pill(dc, allowX, btnY, btnW, BTN_H, Theme.RED, "Yes, run", 0xFCEBEB);
+            Theme.pill(dc, denyX, btnY, btnW, BTN_H, Theme.SURFACE, "No", Theme.FG);
+            Theme.text(dc, cx, h * 85 / 100, Gfx.FONT_XTINY, "Back = No", Theme.MUTED);
+            return;
+        }
+        Theme.text(dc, cx, h * 21 / 100, Gfx.FONT_XTINY, s.approvalRisky ? "Risky: Claude Code wants to" : "Claude Code wants to",
+                   s.approvalRisky ? Theme.RED : Theme.AMBER);
+        Theme.wrapped(dc, cx, h * 38 / 100, w * 74 / 100, h * 20 / 100, Gfx.FONT_SMALL, s.approvalText, Theme.FG);
+        Theme.text(dc, cx, h * 54 / 100, Gfx.FONT_XTINY, "Expires in " + Theme.mmss(_left * 1000), Theme.MUTED);
+        var armedOnce = step == 1 && choice == 1;
+        Theme.pill(dc, allowX, btnY, btnW, BTN_H, armedOnce ? 0x97C459 : Theme.GREEN, armedOnce ? "Confirm" : "Allow", armedOnce ? 0x173404 : 0xEAF3DE);
         Theme.pill(dc, denyX, btnY, btnW, BTN_H, 0xA32D2D, "Deny", 0xFCEBEB);
-        Theme.text(dc, cx, h * 84 / 100, Gfx.FONT_XTINY, armed ? "Press start again" : "Back denies", Theme.MUTED);
+        if (canAlways()) {
+            var armedAlways = step == 1 && choice == 2;
+            Theme.pill(dc, cx, alwaysY, alwaysW, 36, armedAlways ? 0x97C459 : Theme.SURFACE,
+                       armedAlways ? "Always: confirm" : "Always", armedAlways ? 0x173404 : Theme.FG);
+        } else {
+            Theme.text(dc, cx, h * 84 / 100, Gfx.FONT_XTINY, step == 1 ? "Press start again" : "Back denies", Theme.MUTED);
+        }
     }
 }
 
@@ -168,6 +212,7 @@ class AskApprovalDelegate extends WatchUi.BehaviorDelegate {
 
     function onSelect() { _v.allow(); return true; }
     function onBack() { _v.deny(); return true; }
+    function onNextPage() { _v.always(); return true; }      // Down button: Always (Phase 5)
 
     function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean {
         var p = evt.getCoordinates();
@@ -175,6 +220,8 @@ class AskApprovalDelegate extends WatchUi.BehaviorDelegate {
             _v.allow();
         } else if (Theme.hit(p[0], p[1], _v.denyX, _v.btnY, _v.btnW, _v.BTN_H)) {
             _v.deny();
+        } else if (_v.canAlways() && Theme.hit(p[0], p[1], (_v.allowX + _v.denyX) / 2, _v.alwaysY, _v.alwaysW, 36)) {
+            _v.always();
         }
         return true;
     }

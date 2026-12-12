@@ -11,6 +11,12 @@ class Server:
         self._c = client or httpx.AsyncClient(
             base_url=base, headers={"Authorization": f"Bearer {token}"}, timeout=httpx.Timeout(40.0, connect=10.0))
 
+    def use_token(self, token: str) -> None:
+        self._c.headers["Authorization"] = f"Bearer {token}"
+
+    async def rotate(self) -> str:
+        return (await self._post("/v0/tokens/rotate")).json()["token"]
+
     async def close(self) -> None:
         await self._c.aclose()
 
@@ -41,10 +47,10 @@ class Server:
         if r.status_code == 409:
             return None
         r.raise_for_status()
-        return r.json()["id"]
+        return r.json()["id"]   # a "blocked" one answers at once through wait_approval
 
     async def wait_approval(self, approval_id: str) -> str:
-        """Long-polls until the user decides: allowed | denied | expired | cancelled."""
+        """Long-polls until the user decides: allowed | denied | expired | cancelled | blocked."""
         while True:
             r = await self._c.get(f"/v0/bridge/approvals/{approval_id}")
             r.raise_for_status()
