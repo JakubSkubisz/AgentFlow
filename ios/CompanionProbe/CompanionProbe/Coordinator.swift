@@ -65,7 +65,17 @@ final class Coordinator: ObservableObject {
         }
         backend.baseURL = URL(string: serverURL)
         isPaired = backend.token != nil
-        link.onStatus = { [weak self] s in Task { @MainActor in self?.watchStatus = s } }
+        link.onStatus = { [weak self] s in
+            DiagLog.write("watch link: \(s)")
+            Task { @MainActor in self?.watchStatus = s }
+        }
+        // Heartbeat while running: if these stop, iOS suspended or closed the app.
+        heartbeat = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                DiagLog.write("heartbeat: armed=\(self.isArmed) wanted=\(self.keepArmed) state=\(UIApplication.shared.applicationState.rawValue)")
+            }
+        }
         link.onMessage = { [weak self] m in Task { @MainActor in self?.handleWatch(m) } }
         link.restore()
         queue.log = { [weak self] line in self?.append(line) }
@@ -93,6 +103,7 @@ final class Coordinator: ObservableObject {
         ) { [weak self] _ in Task { @MainActor in self?.appBecameActive() } }
     }
     private var activeObserver: NSObjectProtocol?
+    private var heartbeat: Timer?
 
     // MARK: Armed mode
 
@@ -293,6 +304,7 @@ final class Coordinator: ObservableObject {
     }
 
     private func append(_ line: String) {
+        if !line.hasPrefix("Confirm code") { DiagLog.write(line) }   // pairing codes stay out of the file
         let ts = Date().formatted(date: .omitted, time: .standard)
         log.append("\(ts) \(line)")
         if log.count > 50 { log.removeFirst(log.count - 50) }

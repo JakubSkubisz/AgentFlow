@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        DiagLog.observeLifecycle()
         ConnectIQ.sharedInstance().initialize(
             withUrlScheme: returnURLScheme,
             uiOverrideDelegate: nil,
