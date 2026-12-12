@@ -118,13 +118,24 @@ final class Coordinator: ObservableObject {
     /// Call when the app comes to the foreground: the only moment iOS lets us (re)start the mic.
     func appBecameActive() {
         queue.kick()
-        link.send(["type": "state", "text": "waiting", "n": waitingCount])
+        if waitingCount > 0 { sendWaiting(waitingCount, force: true) }
         guard keepArmed, !armedMic.isArmed else { return }
         arm()
     }
 
     private func waitingChanged(_ n: Int) {
         waitingCount = n
+        // During the capture the watch is waiting on, its outcome message carries the count.
+        if !liveCapture { sendWaiting(n) }
+    }
+    private var liveCapture = false
+
+    /// Connect IQ messages go one at a time (~1.1 s each with the app in the background),
+    /// so only tell the watch when the count actually changes; otherwise it delays the transcript.
+    private var lastSentWaiting = 0
+    private func sendWaiting(_ n: Int, force: Bool = false) {
+        guard force || n != lastSentWaiting else { return }
+        lastSentWaiting = n
         link.send(["type": "state", "text": "waiting", "n": n])
     }
 
@@ -259,7 +270,10 @@ final class Coordinator: ObservableObject {
         try? thoughts.save()
         lastThought = thought
         Task {
-            switch await queue.captureFinished(thought, audio: audio) {
+            liveCapture = true
+            let outcome = await queue.captureFinished(thought, audio: audio)
+            liveCapture = false
+            switch outcome {
             case .transcript(let text):
                 lastTranscript = text
                 if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lastThought = nil }
@@ -271,10 +285,12 @@ final class Coordinator: ObservableObject {
                 }
             case .queued:
                 append("No signal: capture kept on the phone, will send later")
-                link.send(["type": "state", "text": "queued", "n": queue.waitingCount])
+                lastSentWaiting = queue.waitingCount
+                link.send(["type": "state", "text": "queued", "n": lastSentWaiting])
             case .failed(let message):
                 reportError("Upload failed: \(message)", watchText: message)
             }
+            if case .queued = outcome {} else { sendWaiting(queue.waitingCount) }  // no-op unless it changed
         }
     }
 
