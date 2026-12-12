@@ -89,6 +89,15 @@ final class BackendClient {
 
     // MARK: Plumbing
 
+    /// Opens (or keeps warm) the HTTPS connection while the user is still speaking, so the
+    /// upload doesn't pay for a fresh TLS handshake after stop. No auth, no data.
+    func warmUp() {
+        guard let base = baseURL else { return }
+        var req = URLRequest(url: base.appendingPathComponent("healthz"))
+        req.timeoutInterval = 10
+        session.dataTask(with: req).resume()
+    }
+
     private func request(_ method: String, _ path: String, auth: Bool = true) throws -> URLRequest {
         guard let base = baseURL, base.scheme == "https" else { throw APIError(status: 0, body: "Server URL must be https://") }
         var req = URLRequest(url: base.appendingPathComponent(path))

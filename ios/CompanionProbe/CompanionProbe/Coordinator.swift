@@ -184,7 +184,7 @@ final class Coordinator: ObservableObject {
     private func handleWatch(_ m: [String: Any]) {
         switch m["cmd"] as? String {
         case "start": append("watch: start"); start()
-        case "stop": append("watch: stop"); stop()
+        case "stop": append("watch: stop"); stop(fromWatch: true)
         case "cancel": append("watch: cancel"); cancelRecording()
         case "ping": append("watch: ping"); link.send(["type": "state", "text": "pong", "n": waitingCount])
         case "dest": setDestination(m["d"] as? String)
@@ -209,6 +209,7 @@ final class Coordinator: ObservableObject {
                             watchText: "Phone mic not armed. Open the iPhone app.")
                 return
             }
+            backend.warmUp()
             isRecording = true
             link.send(["type": "state", "text": "recording"])
             append("Recording…")
@@ -242,14 +243,17 @@ final class Coordinator: ObservableObject {
         append("Recording cancelled")
     }
 
-    private func stop() {
+    /// `fromWatch`: the watch already shows "Transcribing" by itself, so don't send it a
+    /// "transcribing" message; Connect IQ messages go one at a time and the transcript
+    /// would have to wait behind it (seen as ~2.8 s phone→watch in the diagnostics log).
+    private func stop(fromWatch: Bool = false) {
         guard isRecording else { return }
         isRecording = false
         stopRequestedAt = Date()
         let audio: Data, duration: TimeInterval
         do { (audio, duration) = try usingArmed ? armedMic.endCapture() : recorder.stop() } catch { reportError(error.localizedDescription); return }
         append(String(format: "Uploading %d B (%.1fs)", audio.count, duration))
-        link.send(["type": "state", "text": "transcribing"])
+        if !fromWatch { link.send(["type": "state", "text": "transcribing"]) }
         let thought = Thought(source: "iPhone mic", durationSeconds: duration)
         thoughts.insert(thought)
         try? thoughts.save()
