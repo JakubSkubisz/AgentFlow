@@ -50,3 +50,29 @@
 - Backend 66/66 tests, 8 of them for cleanup and dictation; bridge 20/20 (*mock*).
 - Live OpenAI cleanup call from the Mac: "um so uh can you ask agent flow to like set a timer for 10 minutes on my garmen" → "Can you ask AgentFlow to set a timer for 10 minutes on my Garmin?" (1.96 s).
 - On the watch: **PASS, verified on hardware 2026-12-12** (P2-1 cleanup + word list; P2-2 Type on Mac).
+
+## Amendment (2026-12-12): word-list fixes
+- **Problem:** on hardware, "AgentFlow" (on the word list) came back as "Asian flow" with the user speaking from
+  farther away. The guard rejected any swap to a word that looked quite different.
+- **User decision:** "yes add the word list fix".
+- **What changed:** cleanup may now respell heard words into one of the user's **own word-list terms**, and
+  only into those.
+- **When a match counts** (`cleanup.vocab_fix` / `vocab_term`):
+  - the first letter is the same (c/k/q and s/z count as equal);
+  - a single word is ≥80% similar;
+  - a term heard as 2 words is ≥65% similar, ends with the same letter and is within one letter of the
+    same length;
+  - a term heard as 3 words is ≥80% similar;
+  - a term containing digits ("h14") matches only the exact same letters and digits ("h 14").
+- **How it is applied:**
+  - The fix runs before the AI cleanup, so it survives if the AI cleanup fails or is rejected.
+  - The guard accepts a swap only when it restores a word-list term.
+  - The result is still shown as "Cleaned up" before sending, and the original stays in Thoughts.
+- **Known false positive:** "the agent flew" becomes "the AgentFlow" when AgentFlow is on the list.
+  The user sees it on Review before sending.
+- **Checks:**
+  - Tests cover near-misses and near-phrases that must stay unchanged ("Asian food", "garden", "agenda",
+    "a gentle flow", "agent can flow", "h 15").
+  - Live with `gpt-6-luna`: "remind me to test Asian flow tonight" → "Remind me to test AgentFlow tonight.";
+    "um can you ask agent flow to check the h 14 build" → "Can you ask AgentFlow to check the h14 build?";
+    "I had Asian food for lunch" was left unchanged.

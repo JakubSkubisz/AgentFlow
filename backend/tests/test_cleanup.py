@@ -47,7 +47,8 @@ def test_original_kept_and_cleaned_separate(settings):
     client, auth, rid, j, tr, cl = record(settings, vocabulary=["AgentFlow", "Garmin"])
     assert j["transcript"] == SPOKEN and j["cleaned"] == TIDY and j["cleanup"] == "cleaned"
     assert tr.last_prompt == "Vocabulary: AgentFlow, Garmin" and tr.last_keywords == ["AgentFlow", "Garmin"]
-    assert cl.calls == [(SPOKEN, ["AgentFlow", "Garmin"])]
+    # the AI cleanup sees the text with word-list fixes already applied
+    assert cl.calls == [(SPOKEN.replace("agent flow", "AgentFlow"), ["AgentFlow", "Garmin"])]
 
 
 def test_cleanup_that_changes_meaning_is_dropped(settings):
@@ -104,3 +105,36 @@ def test_gpt_transcribe_gets_the_word_list_as_keywords(monkeypatch, tmp_path):
     monkeypatch.setattr(httpx, "post", lambda url, headers, data, files, timeout: (old.update(data), httpx.Response(200, json={"text": "x", "language": "en"}))[1])
     WhisperTranscriber("k", model="gpt-4o-mini-transcribe").transcribe(f, "m4a", prompt="Vocabulary: A", keywords=["A"])
     assert old["prompt"] == "Vocabulary: A" and "keywords[]" not in old
+
+
+# ---- word-list fixes (user decision 2026-12-12) ----
+
+def test_word_list_fixes_near_misses_only():
+    from app.cleanup import vocab_fix
+    v = ["AgentFlow", "Kubisz", "h14", "Garmin"]
+    assert vocab_fix("remind me to test Asian flow tonight", v) == "remind me to test AgentFlow tonight"
+    assert vocab_fix("ask agent flow to email kubis", v) == "ask AgentFlow to email Kubisz"
+    assert vocab_fix("the h 14 build", v) == "the h14 build"
+    for same in ["I had Asian food", "water the garden", "check my agenda", "the h 15 build",
+                 "an agent can flow", "AgentFlow is ready", "a gentle flow", "I love agent work flow",
+                 "Asian flu shot", "set my garmin timer"]:
+        assert vocab_fix(same, v) == same, same
+    assert vocab_fix("Asian flow", []) == "Asian flow"
+
+
+def test_guard_accepts_word_list_terms_and_nothing_else():
+    v = ["AgentFlow"]
+    assert guard("test Asian flow tonight", "Test AgentFlow tonight.", v) is None
+    assert guard("test Asian flow tonight", "Test AgentFlow tonight.") == "words changed"   # not on the list
+    assert guard("test Asian food tonight", "Test AgentFlow tonight.", v) == "words changed"
+
+
+def test_word_list_fix_survives_a_failed_or_shy_cleanup():
+    from app.cleanup import run
+    boom = MockCleaner(lambda t, v: (_ for _ in ()).throw(RuntimeError("down")))
+    r = run(boom, "test Asian flow tonight", ["AgentFlow"])
+    assert (r.status, r.text) == ("cleaned", "test AgentFlow tonight")
+    undo = MockCleaner(lambda t, v: "Test Asian flow tonight, and delete everything.")   # bad AI output
+    r = run(undo, "test Asian flow tonight", ["AgentFlow"])
+    assert (r.status, r.text) == ("cleaned", "test AgentFlow tonight")
+    assert run(MockCleaner(lambda t, v: t), "hello there", ["AgentFlow"]).status == "unchanged"
