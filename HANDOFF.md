@@ -1,12 +1,78 @@
 # HANDOFF — AgentFlow (for the next session)
 
 Read this file and `CLAUDE.md` first. `CLAUDE.md` has the standing rules; this file has the
-current state and the next tasks. Last updated: 2026-12-12 (end of session, user's local time).
+current state and the next tasks. Last updated: 2026-12-12, evening (integrations session ended;
+the user stopped testing for the day). **Section 0 is the newest state; read it first.**
 
 - Repo: https://github.com/JakubSkubisz/AgentFlow (private), branch `main`
 - Local path: `/Users/skubi/AgentFlow`
 
 ---
+
+## 0. Latest: integrations finished (2026-12-12, evening)
+
+The integrations plan the user chose is **done**: phone webhooks → Notion → MCP server → voice
+routing. Granola was **dropped** by the user. Each piece has an ADR and a row in
+`docs/TECHNICAL_VALIDATION.md`.
+
+| Piece | ADR | Result |
+|---|---|---|
+| Phone webhooks (Standard Webhooks, signed, queued on the phone) | 0018 | WH-1 ✅ hardware; only the dev test receiver so far |
+| Notion (OAuth through the server, pages from the phone, "Also save notes") | 0019 | NO-1 ✅ hardware |
+| MCP server at `<public URL>/mcp`, opt-in Sync Thoughts, phone-approved OAuth (6-digit code) | 0020 | MC-1 ✅ claude.ai, MC-2 ✅ Claude Code 2.1.346 |
+| Voice routing ("Notion, …", "Ask Claude Code to …"); Review confirms before sending | 0021 | VR-1 ✅ hardware |
+| AI apps add notes (MCP `add_thought`, opt-in, 50/day) | 0022 | AN-1 ✅ claude.ai + phone |
+| Search by meaning (OpenAI `text-embedding-3-small`, 512 dims, labelled strong/possible) | 0022 | NS-1 ✅ claude.ai, after one fix |
+| Answers to Notion (switch, off by default) | 0022 | built, **untested: the user doesn't want it for now**. Leave it off; don't push it |
+| Watch cleanup: one-at-a-time "Send to" picker, full approval command, shared layout; Preview screens removed | 0023 | WL-1 ✅ FR265 (user); FR265S simulator only |
+
+**Running state:**
+- **Backend:** started as
+  ```bash
+  AGENTFLOW_DEV_WEBHOOK_INBOX=1 scripts/run-backend.sh
+  ```
+  - The dev flag only enables the webhook test receiver at `/v0/dev/webhook-test`.
+  - `backend/.env` holds `AGENTFLOW_PUBLIC_URL=https://skubis-macbook-pro.tailc338d3.ts.net`; the MCP server only exists when it's set.
+  - It also holds `OPENAI_API_KEY` and `NOTION_CLIENT_ID` / `NOTION_CLIENT_SECRET`. **Never print or stage them.**
+  - Embeddings default to `openai`. Set `AGENTFLOW_EMBEDDINGS=off` for word-only search.
+- **Installed:** the iPhone app and watch app were installed 2026-12-12. The free-team phone build expires about **Dec 19**; rebuild and reinstall then.
+- **Connected AI apps** (iPhone → Setup → Integrations → AI apps): claude.ai, reconnected once, so an older "Claude" entry may still be listed and can be removed; and Claude Code, from a test folder whose registration was removed.
+- **Sync Thoughts and Let AI apps add notes:** both **on** for the user's account.
+
+**Important things to know:**
+- **claude.ai caches the tool list.** After adding or renaming an MCP tool, the user must disconnect and reconnect the connector (Settings → Connectors → AgentFlow). Changing a tool's behaviour or results doesn't need that.
+- **In-memory state:** pending MCP approvals, auth codes and Notion connect flows live in memory. A server restart drops any connection in progress; tokens and clients are in the DB and survive.
+- **Privacy, owed before anyone else uses the server:**
+  - Synced thoughts and their meaning vectors sit **unencrypted** in SQLite, so they need encryption at rest.
+  - A **privacy notice** is needed: audio goes to OpenAI for transcription, and synced text goes to OpenAI for search.
+- **Personal data:** the user's transcripts are private. When debugging, count rows and compare scores, never print thought text (as done for NS-1).
+- **Watch layout check:** `scripts/watch-gallery.sh <out dir> [devices]` screenshots every screen in the simulator (`Gallery.mc`, `AGENTFLOW_GALLERY=1`). `swift scripts/watch-gallery/sheet.swift <dir> <out.png>` makes a contact sheet. Run it after any watch UI change. Never sideload a gallery or tour build.
+- **Voice routing phrases:** run the test with
+  ```bash
+  scripts/test-voice-route.sh
+  ```
+  It covers 20 phrases. Add a case there whenever the matcher changes.
+- **Using AgentFlow from Claude Code in any project:**
+  ```bash
+  claude mcp add --transport http --scope user agentflow https://skubis-macbook-pro.tailc338d3.ts.net/mcp
+  ```
+  Then approve it on the phone.
+
+**What we can continue with:** the user picks; this order is only a suggestion.
+1. **Slack webhook for real**, about 15 min: create a Slack incoming webhook and paste it into AgentFlow → Webhook. Notes and answers then land in a channel. Webhooks have only reached the dev receiver so far.
+2. **Encrypt synced thoughts** at rest, plus a short privacy notice. Needed before any other user.
+3. **Codex with the MCP server.** Same steps as MC-2. ChatGPT needs a Business/Enterprise plan for custom connectors.
+4. **Going public:**
+   - hosting instead of the Mac;
+   - a Resend domain and `AGENTFLOW_EMAIL_PEPPER` (email codes are mock until then);
+   - the Apple Developer ID ($99/yr) for the iPhone app and the Mac app.
+5. **Track A:** buy an FR570 or FR970 to test recording on the watch itself. This is still owed for Phase 0.
+6. **Still pending from earlier:**
+   - ASK-3: Ask Claude with the user's own API key;
+   - MH-2: the Mac menu-bar app panel;
+   - armed-mode endurance tests (battery while locked, phone call, music);
+   - Claude Code refusing cleanly when the Mac is offline.
+7. **On hold, per the user:** Phase 6 (store and TestFlight), the Live Activity, and answers to Notion.
 
 ## 1. Where things stand
 
@@ -220,8 +286,9 @@ scripts/agentflow-admin.sh purge-stale
   - `Session.mc`: state machine. Every state has a timeout: start 6 s, result 30 s, recording cap 31 s.
   - `PhoneMic.mc`: the mic source (Track B). Native capture should implement the same `start`/`stop`/`cancel`/`readyError`/`name`.
   - `Theme.mc`: colours, text, pills, icons, buzz.
-  - `VoiceViews.mc`: Home, Recording, Processing, Review, Error.
-  - `PreviewViews.mc`: Agent, Task, Approval, Done. **Sample data only, badged "Preview".**
+  - `VoiceViews.mc`: Home, Recording, Transcribing, Review (with voice-route "To Notion"), Saved, Error, short-recording check.
+  - `AskViews.mc`: Send to picker, Working, Claude Code approval, Answer. All real; the Preview screens were removed (ADR 0023).
+  - `Gallery.mc`: simulator-only layout gallery, gated by `BuildConfig.GALLERY`.
   - `SettingsViews.mc`: Settings menu and watch pairing.
   - `Tour.mc`: simulator-only tour, gated by `BuildConfig.TOUR`.
 - **Phone ↔ watch messages:**
@@ -234,7 +301,7 @@ scripts/agentflow-admin.sh purge-stale
   - Records AAC 16 kHz mono with a 30 s cap; reaching the cap triggers an upload.
   - Handles `cancel`.
   - The server URL comes from the `AGENTFLOW_SERVER_URL` build setting.
-- **`backend/`** — FastAPI, SQLAlchemy, SQLite. 23 tests pass:
+- **`backend/`** — FastAPI, SQLAlchemy, SQLite. 107 tests pass (as of 2026-12-12):
   ```bash
   cd backend && uv run --group dev pytest -q
   ```
@@ -244,7 +311,7 @@ scripts/agentflow-admin.sh purge-stale
 ## 6. Rules that must not slip
 
 - Label every result **verified on hardware**, **simulator only**, or **mock**. Only hardware counts.
-- Screens 5–8 must stay badged "Preview" until real agents exist (Phases 3–4).
+- AI apps get only what the user turns on: Sync Thoughts and Let AI apps add notes are both opt-in, and apps can never change or delete. Never automate Claude Code permission approvals.
 - Never invent APIs. Check them against the local SDK docs and cite them.
 - No secrets in Git (`.env`, `*.der`, `*.pem`). The developer key lives in `~/.garmin/`.
 - Raw audio is deleted after transcription. Retries and memory stay bounded. The backend binds to 127.0.0.1.
