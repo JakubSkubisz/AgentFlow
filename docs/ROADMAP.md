@@ -7,7 +7,7 @@ Each phase starts only after the previous phase's acceptance criteria are met or
 | 0 | Hardware & audio transport validation (Track A native capture, Track B FR265 + iPhone) | Track B ✅ verified on hardware; Track A blocked on supported watch |
 | 1 | Native Garmin app foundation: 9 screens, dark UI, touch + buttons, unsupported-hardware handling | ✅ criteria met 2026-12-11 (exception ADR 0002) |
 | 2 | Transcription & intelligent dictation (cleanup with original preserved) | — |
-| 3 | Claude integration: provider-independent adapter, task states queued→completed/failed/cancelled | 🟡 Ask Claude built 2026-12-12, before Phase 2 (exception, ADR 0008): adapter, tasks API, phone + watch flow; tests 48/48 (mock + fake client). **Not yet verified on hardware or against the live API** (needs the server's Claude sign-in). Ask Claude Code stays a preview until Phase 4. |
+| 3 | Claude integration: provider-independent adapter, task states queued→completed/failed/cancelled | 🟡 Ask Claude built 2026-12-12, before Phase 2 (exception, ADR 0008): adapter, tasks API, phone + watch flow; tests 48/48 (mock + fake client). Verified on hardware 2026-12-12 (ASK-1: watch answer, 2.4 s at Claude, server erased the text 0.5 s later). Ask Claude Code stays a preview until Phase 4. |
 | 4 | Claude Code desktop bridge (Agent SDK, project allowlist, approvals relay) | — |
 | 5 | Approvals, auth hardening (user accounts, token rotation, approval expiry) | — |
 | 6 | Physical device testing, performance, beta release / Connect IQ Store | — |

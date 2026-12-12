@@ -74,12 +74,13 @@ Done 2026-12-12 (verified on hardware):
 - Sync, if ever added: opt-in, ideally end-to-end encrypted.
 - **Still owed before others use the app:** a privacy notice saying the audio goes to OpenAI for transcription.
 
-**Phase 3, Ask Claude: built 2026-12-12 (ADR 0008), not yet tested on hardware.**
+**Phase 3, Ask Claude: built and verified on hardware 2026-12-12 (ADR 0008, ASK-1).** The server is signed in to Claude with `ant auth login` (Console, "skubi's Individual Org"); the sign-in renews itself but runs out after some weeks: `ant auth status`, then `ant auth login` again.
 - Server: `backend/app/agents/` (adapter, `ClaudeAgent` with `claude-opus-5-5` at effort low, `MockAgent`, task runner) and `backend/app/api/tasks.py`. Scope `agent:ask`, already granted to the iPhone.
 - Phone: `askClaude` in `Coordinator.swift` (create task, poll ≤90 s, store answer in `result`, ack). Thoughts shows "Claude's answer".
 - Watch: `AskViews.mc` ("Thinking" screen, answer screen). Claude Code is still a preview.
-- **Blocked on the user:** the server needs a Claude credential. Either the user runs `ant auth login` (Console sign-in; `ant` is installed by Homebrew), or puts `ANTHROPIC_API_KEY` in `backend/.env`. The user's claude.ai Pro/Max chat subscription can't serve API calls; Phase 4 will use the Mac's Claude Code login for Claude Code tasks.
-- **Then:** install the phone app and the watch app, restart the backend, and run a hardware test (Record → Ask → Claude). Log it as ASK-1 in TECHNICAL_VALIDATION.md.
+- The user's claude.ai Pro/Max chat subscription can't serve API calls; Phase 4 will use the Mac's own Claude Code login for Claude Code tasks.
+- Phone app reinstalled 2026-12-12 (free-team build now expires ~Dec 19). Watch app sideloaded the same day.
+- If the public URL fails: Tailscale had disconnected on 2026-12-12; `Tailscale up` then `scripts/tunnel.sh funnel` fixed it.
 - `scripts/agentflow-admin.sh tasks` shows recent tasks (status and timing, never text).
 
 Next build steps after that:
