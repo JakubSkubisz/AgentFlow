@@ -198,6 +198,9 @@ struct AIAppsView: View {
                 }))
                 .disabled(working)
                 if let p = sync.progress, sync.on { Text(p).font(.footnote).foregroundStyle(.secondary) }
+                if sync.on {
+                    Button("Sync all now") { Task { working = true; await sync.syncAll(); working = false } }.disabled(working)
+                }
                 if let e = sync.lastError { Text(e).font(.footnote).foregroundStyle(.orange) }
             } footer: {
                 Text("Off by default. When on, your saved thoughts and agents' answers are copied to the AgentFlow server so AI apps you connect below can search them. Turning it off deletes every copy from the server. Thoughts stay on this phone either way.")

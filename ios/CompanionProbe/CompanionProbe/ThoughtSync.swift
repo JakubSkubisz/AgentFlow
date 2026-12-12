@@ -57,9 +57,7 @@ final class ThoughtSync: ObservableObject {
     /// A thought was saved, or its answer arrived.
     func changed(_ t: Thought) {
         guard on, !DemoMode.active, t.status == .saved, !t.displayText.isEmpty else { return }
-        pendingUp.insert(t.id.uuidString)
-        save()
-        kick()
+        Task { if await !upload(t) { pendingUp.insert(t.id.uuidString); save() } }
     }
 
     func deleted(_ id: UUID) {
@@ -70,68 +68,98 @@ final class ThoughtSync: ObservableObject {
         kick()
     }
 
-    /// Send what's waiting (app opened, network back, after a change). Bounded per run.
+    /// Send what's waiting (app opened, network back). Bounded per run.
     func kick() {
         guard on, !busy, !(pendingUp.isEmpty && pendingDelete.isEmpty) else { return }
         busy = true
         Task {
-            await flush(limit: 100)
+            await retryPending()
             busy = false
         }
     }
 
-    private func uploadAll() async {
-        guard let context else { return }
+    private func savedThoughts() -> [Thought] {
+        guard let context else { DiagLog.write("sync: no data store"); return [] }
         let saved = Thought.Status.saved.rawValue
         var d = FetchDescriptor<Thought>(predicate: #Predicate { $0.statusRaw == saved },
                                          sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
         d.fetchLimit = Self.maxUpload
-        let all = ((try? context.fetch(d)) ?? []).filter { !$0.displayText.isEmpty }
-        for t in all { pendingUp.insert(t.id.uuidString) }
-        save()
-        busy = true
-        await flush(limit: Self.maxUpload, total: all.count)
-        busy = false
+        do {
+            return try context.fetch(d).filter { !$0.displayText.isEmpty }
+        } catch {
+            DiagLog.write("sync: couldn't read thoughts: \(error.localizedDescription)")
+            return []
+        }
     }
 
-    private func flush(limit: Int, total: Int? = nil) async {
-        guard let backend else { return }
+    /// Upload every saved thought again (the button in AI apps, and when sync is turned on).
+    func syncAll() async { guard on, !busy else { return }; await uploadAll() }
+
+    private func uploadAll() async {
+        let all = savedThoughts()
+        DiagLog.write("sync: uploading \(all.count) saved thoughts")
+        progress = "Found \(all.count) saved thoughts"
+        busy = true
+        defer { busy = false }
         var done = 0
-        for id in pendingDelete.prefix(limit) {
+        for t in all {
+            guard on else { return }
+            if await upload(t) {
+                done += 1
+                progress = "Uploaded \(done) of \(all.count)"
+            } else {
+                pendingUp.insert(t.id.uuidString); save()
+                if lastError == "Waiting for a connection to sync." { break }
+            }
+        }
+        progress = "\(done) of \(all.count) thoughts synced"
+        DiagLog.write("sync: \(done) of \(all.count) uploaded")
+    }
+
+    private func retryPending() async {
+        guard let backend else { return }
+        for id in Array(pendingDelete.prefix(100)) {
             guard let req = try? backend.request("DELETE", "/v0/thoughts/\(id)") else { break }
             if let (data, resp) = try? await URLSession.shared.data(for: req), (try? backend.check(resp, data)) != nil {
                 pendingDelete.remove(id); save()
             } else { break }   // offline: try again later
         }
-        for id in Array(pendingUp.prefix(limit)) {
-            guard let t = find(id) else { pendingUp.remove(id); continue }
-            do {
-                struct R: Decodable { let ok: Bool }
-                let _: R = try await backend.json("PUT", "/v0/thoughts/\(id)", body: body(t))
-                pendingUp.remove(id); save()
-                done += 1
-                if let total { progress = "Uploaded \(done) of \(total)" }
-            } catch let e as APIError where e.status == 409 {
-                set(false); pendingUp = []; save()      // turned off elsewhere
-                lastError = "Sync was turned off."
-                return
-            } catch let e as APIError where e.status == 422 || e.status == 413 {
-                pendingUp.remove(id); save()             // never going to fit: don't retry forever
-                lastError = e.status == 413 ? "Too many thoughts on the server." : "A thought couldn't be synced."
-            } catch {
-                lastError = "Waiting for a connection to sync."
-                break
-            }
+        guard !pendingUp.isEmpty else { return }
+        let byID = Dictionary(savedThoughts().map { ($0.id.uuidString, $0) }, uniquingKeysWith: { a, _ in a })
+        for id in Array(pendingUp.prefix(100)) {
+            guard let t = byID[id] else { pendingUp.remove(id); save(); continue }
+            if await upload(t) { pendingUp.remove(id); save() }
+            else if lastError == "Waiting for a connection to sync." { break }
         }
-        if total != nil { progress = "\(done) thoughts synced" }
-        if pendingUp.isEmpty && pendingDelete.isEmpty && lastError == "Waiting for a connection to sync." { lastError = nil }
     }
 
-    private func find(_ id: String) -> Thought? {
-        guard let context, let uuid = UUID(uuidString: id) else { return nil }
-        var d = FetchDescriptor<Thought>(predicate: #Predicate { $0.id == uuid })
-        d.fetchLimit = 1
-        return try? context.fetch(d).first
+    /// One thought to the server. True when stored (or never storable: don't retry forever).
+    private func upload(_ t: Thought) async -> Bool {
+        guard let backend else { return false }
+        let id = t.id.uuidString
+        do {
+            struct R: Decodable { let ok: Bool }
+            let _: R = try await backend.json("PUT", "/v0/thoughts/\(id)", body: body(t))
+            if lastError == "Waiting for a connection to sync." { lastError = nil }
+            return true
+        } catch let e as APIError where e.status == 409 {
+            set(false); pendingUp = []; save()      // turned off elsewhere
+            lastError = "Sync was turned off."
+            DiagLog.write("sync: server says sync is off")
+            return true
+        } catch let e as APIError where e.status == 422 || e.status == 413 {
+            lastError = e.status == 413 ? "Too many thoughts on the server." : "A thought couldn't be synced."
+            DiagLog.write("sync: refused HTTP \(e.status): \(e.body.prefix(200))")
+            return true
+        } catch let e as APIError {
+            lastError = "Server error \(e.status) while syncing."
+            DiagLog.write("sync: HTTP \(e.status): \(e.body.prefix(200))")
+            return false
+        } catch {
+            lastError = "Waiting for a connection to sync."
+            DiagLog.write("sync: \(error.localizedDescription)")
+            return false
+        }
     }
 
     private func body(_ t: Thought) -> [String: Any] {

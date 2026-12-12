@@ -3,6 +3,9 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject var c: Coordinator
     @State private var signingOut = false
+    @ObservedObject private var sync = ThoughtSync.shared
+    @ObservedObject private var notion = Notion.shared
+    @ObservedObject private var hooks = Webhooks.shared
 
     var body: some View {
         NavigationStack {
@@ -38,17 +41,17 @@ struct ContentView: View {
                     NavigationLink {
                         WebhookView()
                     } label: {
-                        LabeledContent("Webhook", value: Webhooks.shared.url == nil ? "Off" : (Webhooks.shared.enabled ? "On" : "Paused"))
+                        LabeledContent("Webhook", value: hooks.url == nil ? "Off" : (hooks.enabled ? "On" : "Paused"))
                     }
                     NavigationLink {
                         NotionView()
                     } label: {
-                        LabeledContent("Notion", value: Notion.shared.ready ? "On" : Notion.shared.connected ? "Pick a page" : "Off")
+                        LabeledContent("Notion", value: notion.ready ? "On" : notion.connected ? "Pick a page" : "Off")
                     }
                     NavigationLink {
                         AIAppsView()
                     } label: {
-                        LabeledContent("AI apps (MCP)", value: ThoughtSync.shared.on ? "Sync on" : "Sync off")
+                        LabeledContent("AI apps (MCP)", value: sync.on ? "Sync on" : "Sync off")
                     }
                 } header: {
                     Text("Integrations")
