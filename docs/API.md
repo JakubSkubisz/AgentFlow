@@ -64,3 +64,10 @@ Supported formats: `ogg/opus`, `wav/lpcm` (watch), `m4a/aac` (phone).
   `webhook-id`, `webhook-timestamp`, `webhook-signature: v1,…`.
 - Body: `{"type": "thought.saved" | "agent.result" | "test", "timestamp", "data", "text"}`.
 - Dev-only receiver: `POST /v0/dev/webhook-test`. It returns 404 unless `AGENTFLOW_DEV_WEBHOOK_INBOX=1` and logs only the delivery's shape.
+
+## Connect Notion (ADR 0019)
+- `POST /v0/integrations/notion/start` (account scope) → `{authorize_url}`
+- `GET /v0/integrations/notion/callback` → 302 to `agentflow://notion?handoff=…` or `?error=expired|declined|failed`
+- `POST /v0/integrations/notion/claim {handoff}` → `{access_token, refresh_token, workspace_name, workspace_id, bot_id}` (once, same device)
+- `POST /v0/integrations/notion/refresh {refresh_token}` → the same fields
+- Without `NOTION_CLIENT_ID` and `NOTION_CLIENT_SECRET`: 503 `notion_not_configured`.

@@ -57,6 +57,7 @@ final class UploadQueue {
                     self.log?("Network back: retrying waiting captures")
                     self.retryAllNow()
                     Webhooks.shared.kick()
+                    Notion.shared.kick()
                 }
                 self.online = now
             }

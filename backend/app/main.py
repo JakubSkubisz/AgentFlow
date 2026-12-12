@@ -8,7 +8,7 @@ from fastapi import FastAPI
 
 from .agents import Agent, make_agent
 from .agents.runner import TaskRunner
-from .api import accounts, bridge, devhooks, diagnostics, pairing, recordings, tasks
+from .api import accounts, bridge, devhooks, diagnostics, notion, pairing, recordings, tasks
 from .config import Settings
 from .db import make_engine, make_sessionmaker
 from .security import RateLimiter
@@ -59,4 +59,5 @@ def create_app(
     app.include_router(tasks.router)
     app.include_router(bridge.router)
     app.include_router(devhooks.router)
+    app.include_router(notion.router)
     return app

@@ -33,7 +33,7 @@ class AskingView extends WatchUi.View {
         var s = Nav.session;
         var code = "Claude Code".equals(s.askAgent);
         Theme.text(dc, cx, h * 28 / 100, Gfx.FONT_XTINY, s.askAgent, Theme.MUTED);
-        Theme.text(dc, cx, h * 40 / 100, Gfx.FONT_MEDIUM, code ? "Working" : "Mac".equals(s.askAgent) ? "Sending" : "Thinking", Theme.FG);
+        Theme.text(dc, cx, h * 40 / 100, Gfx.FONT_MEDIUM, code ? "Working" : ("Mac".equals(s.askAgent) || "Notion".equals(s.askAgent)) ? "Sending" : "Thinking", Theme.FG);
         // Three dots that light up in turn.
         var r = w * 18 / 1000 + 2;
         var gap = r * 4;

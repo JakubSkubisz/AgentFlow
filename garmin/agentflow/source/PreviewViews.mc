@@ -9,13 +9,13 @@ using Toybox.WatchUi;
 // ---------- 5 Agent selection ----------
 
 class AgentView extends WatchUi.View {
-    const AGENTS = ["Claude", "Claude Code", "Type on Mac"];
-    const SUBS = ["Answers on your phone", "On your Mac", "At your Mac's cursor"];
+    const AGENTS = ["Claude", "Claude Code", "Type on Mac", "Notion"];
+    const SUBS = ["Answers on your phone", "On your Mac", "At your Mac's cursor", "Saves it as a page"];
     var sel = 0;
     var cx = 0;
-    var rowY = [0, 0, 0];
+    var rowY = [0, 0, 0, 0];
     var rowW = 0;
-    const ROW_H = 64;
+    const ROW_H = 56;
 
     function initialize() { View.initialize(); }
 
@@ -24,7 +24,7 @@ class AgentView extends WatchUi.View {
         var h = dc.getHeight();
         cx = w / 2;
         rowW = w * 74 / 100;
-        rowY = [h * 37 / 100, h * 54 / 100, h * 71 / 100];
+        rowY = [h * 32 / 100, h * 47 / 100, h * 62 / 100, h * 77 / 100];
         Theme.clear(dc);
         Theme.text(dc, cx, h * 21 / 100, Gfx.FONT_XTINY, "Send to", Theme.MUTED);
         for (var i = 0; i < AGENTS.size(); i++) {
@@ -34,7 +34,7 @@ class AgentView extends WatchUi.View {
             Theme.text(dc, cx, rowY[i] - 11, Gfx.FONT_TINY, AGENTS[i], on ? 0xEEEDFE : Theme.FG);
             Theme.text(dc, cx, rowY[i] + 15, Gfx.FONT_XTINY, SUBS[i], on ? 0xCECBF6 : Theme.MUTED);
         }
-        Theme.text(dc, cx, h * 86 / 100, Gfx.FONT_XTINY, "Start to choose", Theme.MUTED);
+        Theme.text(dc, cx, h * 90 / 100, Gfx.FONT_XTINY, "Start to choose", Theme.MUTED);
     }
 }
 

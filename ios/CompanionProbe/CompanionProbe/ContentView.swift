@@ -40,10 +40,15 @@ struct ContentView: View {
                     } label: {
                         LabeledContent("Webhook", value: Webhooks.shared.url == nil ? "Off" : (Webhooks.shared.enabled ? "On" : "Paused"))
                     }
+                    NavigationLink {
+                        NotionView()
+                    } label: {
+                        LabeledContent("Notion", value: Notion.shared.ready ? "On" : Notion.shared.connected ? "Pick a page" : "Off")
+                    }
                 } header: {
                     Text("Integrations")
                 } footer: {
-                    Text("Send your thoughts and answers to Slack, Zapier, n8n or your own server.")
+                    Text("Save to Notion, or send your thoughts and answers to Slack, Zapier, n8n or your own server.")
                 }
                 Section {
                     NavigationLink {

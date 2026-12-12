@@ -43,6 +43,10 @@ class Settings:
     require_https: bool = True
     keep_audio: bool = False
     dev_webhook_inbox: bool = False   # ADR 0018: developer-only test receiver, off by default
+    # Connect Notion (ADR 0019): the public connection's OAuth client. Empty = Notion off.
+    notion_client_id: str = ""
+    notion_client_secret: str = field(default="", repr=False)
+    notion_redirect_uri: str = ""      # empty = https://<this host>/v0/integrations/notion/callback
     token_ttl_days: int = 30
     # Transcripts the phone never acknowledged are erased after this long (ADR 0007).
     transcript_retention_hours: int = 24
@@ -74,6 +78,9 @@ class Settings:
             require_https=_bool("AGENTFLOW_REQUIRE_HTTPS", True),
             keep_audio=_bool("AGENTFLOW_KEEP_AUDIO", False),
             dev_webhook_inbox=_bool("AGENTFLOW_DEV_WEBHOOK_INBOX", False),
+            notion_client_id=os.environ.get("NOTION_CLIENT_ID", "").strip(),
+            notion_client_secret=os.environ.get("NOTION_CLIENT_SECRET", "").strip(),
+            notion_redirect_uri=os.environ.get("AGENTFLOW_NOTION_REDIRECT_URI", "").strip(),
             token_ttl_days=int(os.environ.get("AGENTFLOW_TOKEN_TTL_DAYS", "30")),
             transcript_retention_hours=int(os.environ.get("AGENTFLOW_TRANSCRIPT_RETENTION_HOURS", "24")),
             agent=os.environ.get("AGENTFLOW_AGENT", "bridge"),

@@ -118,9 +118,10 @@ class Session {
     function ask(agentName) {
         var code = "Claude Code".equals(agentName);
         var mac = "Type on Mac".equals(agentName);    // Phase 2: dictate at the Mac's cursor
-        mic.choose(code ? "claudeCode" : mac ? "mac" : "claude");
+        var notion = "Notion".equals(agentName);      // ADR 0019: the phone saves a Notion page
+        mic.choose(code ? "claudeCode" : mac ? "mac" : notion ? "notion" : "claude");
         askAgent = mac ? "Mac" : agentName;
-        askStep = code ? "Starting on your Mac" : mac ? "Typing at your cursor" : "";
+        askStep = code ? "Starting on your Mac" : mac ? "Typing at your cursor" : notion ? "Saving a page" : "";
         state = S_ASKING;
         askStartedAt = System.getTimer();
         _arm(code ? CODE_TIMEOUT_MS : ASK_TIMEOUT_MS, method(:onAskTimeout));

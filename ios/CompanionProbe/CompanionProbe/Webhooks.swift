@@ -15,7 +15,7 @@ final class Webhooks: ObservableObject {
         var label: String {
             switch self {
             case .notes: return "Saved thoughts"
-            case .asks: return "Sent to Claude, Claude Code or Mac"
+            case .asks: return "Sent to Claude, Claude Code, Mac or Notion"
             case .results: return "Agent results"
             }
         }
@@ -143,7 +143,7 @@ final class Webhooks: ObservableObject {
         let iso = ISO8601DateFormatter()
         return ["thought_id": t.id.uuidString, "created_at": iso.string(from: t.createdAt),
                 "source": t.source, "duration_s": t.durationSeconds,
-                "destination": ["note": "note", "claude": "claude", "claudeCode": "claude_code", "mac": "mac"][t.destination.rawValue] ?? "note",
+                "destination": ["note": "note", "claude": "claude", "claudeCode": "claude_code", "mac": "mac", "notion": "notion"][t.destination.rawValue] ?? "note",
                 "text": t.displayText, "original": t.originalTranscript, "cleaned": t.cleanedText]
     }
 

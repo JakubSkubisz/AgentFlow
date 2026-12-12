@@ -92,7 +92,11 @@ final class Coordinator: ObservableObject {
         link.restore()
         queue.log = { [weak self] line in self?.append(line) }
         queue.onWaitingChanged = { [weak self] n in self?.waitingChanged(n) }
-        queue.onSavedLater = { t in Webhooks.shared.thoughtSaved(t) }
+        queue.onSavedLater = { t in
+            Webhooks.shared.thoughtSaved(t)
+            if Notion.shared.alsoNotes && Notion.shared.ready { Task { _ = await Notion.shared.save(t) } }
+        }
+        Notion.shared.backend = backend
         waitingCount = queue.waitingCount
         queue.kick()
         recorder.onAutoStop = { [weak self] in
@@ -131,6 +135,7 @@ final class Coordinator: ObservableObject {
     /// Call when the app comes to the foreground: the only moment iOS lets us (re)start the mic.
     func appBecameActive() {
         Webhooks.shared.kick()
+        Notion.shared.kick()
         queue.kick()
         if waitingCount > 0 { sendWaiting(waitingCount, force: true) }
         guard keepArmed, !armedMic.isArmed else { return }
@@ -256,6 +261,28 @@ final class Coordinator: ObservableObject {
         if d == .claude { askAgent(t, agent: "claude") }
         if d == .claudeCode { askAgent(t, agent: "claude_code") }
         if d == .mac { askAgent(t, agent: "dictate") }
+        if d == .notion { saveToNotion(t) }
+        if d == .note && Notion.shared.alsoNotes && Notion.shared.ready { Task { _ = await Notion.shared.save(t) } }
+    }
+
+    /// Watch: Send to → Notion (ADR 0019). The phone makes the page and tells the watch.
+    private func saveToNotion(_ t: Thought) {
+        Task {
+            switch await Notion.shared.save(t) {
+            case .saved:
+                t.result = "Saved to Notion"; t.askStateRaw = "answered"; try? thoughts.save()
+                append("notion: page saved")
+                link.send(["type": "answer", "text": "Saved to Notion"])
+            case .queued:
+                t.result = "Waiting to save to Notion"; try? thoughts.save()
+                append("notion: queued")
+                link.send(["type": "answer", "text": "Saved on your phone. Goes to Notion when it can."])
+            case .failed(let why):
+                t.askStateRaw = "failed"; t.askError = why; try? thoughts.save()
+                append("notion: \(why)")
+                link.send(["type": "askError", "text": String(why.prefix(120))])
+            }
+        }
     }
 
     // MARK: Ask Claude / Claude Code (Phase 3, ADR 0008; Phase 4, ADR 0009)
