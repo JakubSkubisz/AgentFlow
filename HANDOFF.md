@@ -66,12 +66,18 @@ Done 2026-12-12 (verified on hardware):
   ```
 - Every phone-app install closes the app. Tell the user to reopen it so the mic re-arms.
 
-**Open decision (user raised a privacy concern, 2026-12-12):** no backend sync of Thoughts for now. Recommended: Thoughts stay phone-only by default, and the server deletes each transcript once the phone has it. Sync would come later as opt-in, ideally encrypted. Waiting on the user's yes before changing the server.
+**Privacy, decided 2026-12-12 (ADR 0007, verified PRIV-1):**
+- No backend sync of Thoughts. Thoughts stay on the phone.
+- The server erases each transcript once the phone acknowledges it (`POST /v0/recordings/{id}/ack`), or after 24 h at most.
+- SQLite runs with `secure_delete` on.
+- All earlier transcripts were erased.
+- Sync, if ever added: opt-in, ideally end-to-end encrypted.
+- **Still owed before others use the app:** a privacy notice saying the audio goes to OpenAI for transcription.
 
-Next build steps:
-1. **Server forgets delivered transcripts** (if the user agrees, see above).
-2. **Live Activity** "Armed" badge on the lock screen. Needs a widget extension target.
-3. **Phase 2:** transcript cleanup, with the original kept separately.
+Next build steps (pick with the user):
+1. **Live Activity** "Armed" badge on the lock screen. Needs a widget extension target.
+2. **Phase 2:** transcript cleanup, with the original kept separately.
+3. **Phase 3:** make Ask actually reach Claude (provider-independent adapter).
 
 Options offered, which the user hasn't chosen yet:
 - **Hold-to-talk:** hold START to record, release to stop, like the Pebble Index 01 ring.
