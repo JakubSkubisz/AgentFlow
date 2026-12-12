@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import CoreGraphics
 import Foundation
 import ServiceManagement
 
@@ -61,7 +62,7 @@ final class Helper: ObservableObject {
     @Published var status: BridgeStatus?
     @Published var folders: [Folder] = []
     @Published var loginItemOn = false
-    @Published var typingAllowed = AXIsProcessTrusted()
+    @Published var typingAllowed = CGPreflightPostEventAccess()
     @Published var message: String?
 
     var isReady: Bool { phase == .running || phase == .paused }
@@ -90,6 +91,7 @@ final class Helper: ObservableObject {
     private var stopping = false
     private var restartDelay: Double = 5
     private var poll: Timer?
+    private var pasteWatch: Timer?
 
     var paused: Bool {
         get { UserDefaults.standard.bool(forKey: "paused") }
@@ -116,7 +118,7 @@ final class Helper: ObservableObject {
     func boot() async {
         message = nil
         loginItemOn = SMAppService.mainApp.status == .enabled
-        typingAllowed = AXIsProcessTrusted()
+        typingAllowed = CGPreflightPostEventAccess()
         takeOverFromInstaller()
         if bridge?.isRunning == true { phase = paused ? .paused : .running; return }
         guard await ensureEnvironment() else { return }
@@ -339,6 +341,7 @@ final class Helper: ObservableObject {
 
     func stopBridge() {
         stopping = true
+        pasteWatch?.invalidate()
         bridge?.terminate()
         bridge = nil
         pairProcess?.terminate()
@@ -365,6 +368,10 @@ final class Helper: ObservableObject {
     }
 
     private func startPolling() {
+        pasteWatch?.invalidate()
+        pasteWatch = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { _ in
+            Task { @MainActor in self.pasteIfAsked() }
+        }
         poll?.invalidate()
         poll = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { _ in
             Task { @MainActor in self.readStatus() }
@@ -373,11 +380,39 @@ final class Helper: ObservableObject {
     }
 
     private func readStatus() {
-        typingAllowed = AXIsProcessTrusted()
+        typingAllowed = CGPreflightPostEventAccess()
         guard let data = try? Data(contentsOf: statusFile),
               let s = try? JSONDecoder().decode(BridgeStatus.self, from: data),
               let pid = s.pid, pid == Int(bridge?.processIdentifier ?? -1) else { return }
         status = s
+    }
+
+    /// Type on Mac (ADR 0017): the helper has put the words on the clipboard and asks the app to
+    /// press ⌘V, because macOS gives the Accessibility permission to this app, not to the helper.
+    private func pasteIfAsked() {
+        let req = home.appending(path: ".agentflow/paste-request")
+        guard let attrs = try? fm.attributesOfItem(atPath: req.path),
+              let nonce = try? String(contentsOf: req, encoding: .utf8) else { return }
+        try? fm.removeItem(at: req)
+        let fresh = ((attrs[.modificationDate] as? Date) ?? .distantPast).timeIntervalSinceNow > -5
+        guard fresh, nonce.count == 16, nonce.allSatisfy(\.isHexDigit) else { return }
+        var answer = "denied"
+        if CGPreflightPostEventAccess() {
+            let src = CGEventSource(stateID: .combinedSessionState)
+            let vKey: CGKeyCode = 0x09          // kVK_ANSI_V
+            let down = CGEvent(keyboardEventSource: src, virtualKey: vKey, keyDown: true)
+            let up = CGEvent(keyboardEventSource: src, virtualKey: vKey, keyDown: false)
+            down?.flags = .maskCommand
+            up?.flags = .maskCommand
+            down?.post(tap: .cghidEventTap)
+            up?.post(tap: .cghidEventTap)
+            answer = (down != nil && up != nil) ? "typed" : "denied"
+        } else {
+            typingAllowed = false
+        }
+        let res = home.appending(path: ".agentflow/paste-result")
+        try? "\(nonce) \(answer)".write(to: res, atomically: true, encoding: .utf8)
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: res.path)
     }
 
     /// A helper started some other way (Terminal) would take the same tasks.
@@ -397,8 +432,7 @@ final class Helper: ObservableObject {
     }
 
     func askForTyping() {
-        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+        _ = CGRequestPostEventAccess()      // adds AgentFlow to Accessibility and asks once
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 

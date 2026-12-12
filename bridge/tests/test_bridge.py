@@ -344,3 +344,32 @@ def test_status_file_for_the_menu_bar_app(tmp_path, monkeypatch):
     status.task_finished(True, "Deleted notes.txt")
     s = json.loads((tmp_path / "status.json").read_text())
     assert s["task"] is None and s["last_task"]["ok"] and s["last_task"]["project"] == "sandbox"
+
+
+def test_type_on_mac_asks_the_menu_bar_app_to_paste(tmp_path, monkeypatch):
+    import asyncio
+    from agentflow_bridge import dictate
+    monkeypatch.setattr(dictate, "APP_DIR", tmp_path)
+    monkeypatch.setenv("AGENTFLOW_PARENT_PID", "1")
+    calls = []
+
+    async def fake_run(*cmd, stdin=None):
+        calls.append(cmd[0])
+        return 0
+    monkeypatch.setattr(dictate, "_run", fake_run)
+
+    async def app(answer):
+        for _ in range(20):
+            await asyncio.sleep(0.05)
+            req = tmp_path / "paste-request"
+            if req.exists():
+                nonce = req.read_text(); req.unlink()
+                (tmp_path / "paste-result").write_text(f"{nonce} {answer}")
+                return
+
+    async def go(answer):
+        return (await asyncio.gather(dictate.type_at_cursor("hi  there"), app(answer)))[0]
+    assert asyncio.run(go("typed")) == "typed" and calls == ["pbcopy"]
+    assert asyncio.run(go("denied")) == "copied" and "osascript" not in calls
+    monkeypatch.delenv("AGENTFLOW_PARENT_PID")
+    assert asyncio.run(dictate.type_at_cursor("x")) == "typed" and calls[-1] == "osascript"

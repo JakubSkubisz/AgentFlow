@@ -42,8 +42,13 @@
 - Ad-hoc signed: it runs on the Mac that built it. Other Macs need a Developer ID ($99/year) and
   notarization.
 - Apple silicon only (bundled uv).
-- Type on Mac: the typing is now attributed to AgentFlow.app (its child process). Accessibility and
-  Automation (System Events) prompts are untested (MH-2).
+- Type on Mac: macOS did **not** pass AgentFlow's Accessibility permission to the helper's `osascript`
+  (refused with 1002 on hardware). The helper now puts the words on the clipboard and asks the app
+  through `~/.agentflow/paste-request`, a 16-hex-digit nonce, honoured only within 5 s. The app
+  presses ⌘V itself with CGEvent (`CGPreflightPostEventAccess`) and answers in `paste-result`. With
+  no app (helper started from Terminal) it falls back to `osascript`. Verified on hardware (MH-3).
+- Ad-hoc signing: every rebuild is a new app to macOS, so AgentFlow must be added to Accessibility
+  again.
 
 ## Verification
 - Bridge 28/28 (*mock*), including the status file (contents, mode 0600) and the config writer.
