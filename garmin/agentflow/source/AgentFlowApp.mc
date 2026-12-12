@@ -3,7 +3,8 @@
 //   Send to, Working, Claude Code approval, Answer                     AskViews.mc
 //   Settings, Test buzzes, Watch pairing                               SettingsViews.mc
 // Logic: Session.mc (state machine), PhoneMic.mc (phone link). Look: Theme.mc, Haptics.mc.
-// Simulator only: Tour.mc (demo video), Gallery.mc (layout check).
+// Simulator only: Tour.mc (first demo video), AdTour.mc (the day-in-the-life ad),
+// Gallery.mc (layout check).
 using Toybox.Application;
 using Toybox.WatchUi;
 
@@ -14,12 +15,16 @@ class AgentFlowApp extends Application.AppBase {
 
     hidden var _tour = null;
     hidden var _gallery = null;
+    hidden var _ad = null;
 
     function onStart(state) {
         Nav.session = new Session();
         if (BuildConfig.TOUR) {
             _tour = new Tour();
             _tour.start();
+        } else if (BuildConfig.AD) {
+            _ad = new AdTour();
+            _ad.start();
         } else if (BuildConfig.GALLERY) {
             _gallery = new Gallery();
             _gallery.start();

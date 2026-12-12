@@ -203,7 +203,7 @@ class ReviewView extends WatchUi.View {
         redoX = cx + btnW + gap;
         Theme.clear(dc);
         var routed = Nav.session.route.length() > 0;
-        var label = routed ? "To " + Nav.session.route
+        var label = routed ? ("Type on Mac".equals(Nav.session.route) ? "To your Mac" : "To " + Nav.session.route)
                            : (Nav.session.transcriptCleaned ? "Cleaned up" : "You said");
         if (Nav.session.isShort()) {
             Theme.title(dc, label + " · short", Theme.AMBER);

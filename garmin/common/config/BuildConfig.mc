@@ -4,4 +4,7 @@ module BuildConfig {
     const DEFAULT_SERVER_URL = "";
     // Simulator screen tour (AGENTFLOW_TOUR=1 build-watch.sh ...). Never on hardware.
     const TOUR = false;
+    // Simulator layout gallery (AGENTFLOW_GALLERY=1) and ad script (AGENTFLOW_AD=1). Never on hardware.
+    const GALLERY = false;
+    const AD = false;
 }

@@ -10,6 +10,7 @@ struct ThoughtsView: View {
     @State private var search = DemoMode.search
     @State private var statusFilter: Thought.Status?
     @State private var destinationFilter: Thought.Destination?
+    @State private var path: [Thought] = []
 
     private var filtered: [Thought] {
         all.filter { t in
@@ -22,7 +23,7 @@ struct ThoughtsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if c.waitingCount > 0 {
                     Section {
@@ -52,6 +53,7 @@ struct ThoughtsView: View {
                         prompt: "Search thoughts")
             .navigationTitle("Thoughts")
             .navigationDestination(for: Thought.self) { ThoughtDetailView(thought: $0) }
+            .onAppear { if DemoMode.openNewest, path.isEmpty, let t = all.first { path = [t] } }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { filterMenu }
                 ToolbarItem(placement: .topBarTrailing) {

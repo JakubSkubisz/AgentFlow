@@ -153,8 +153,9 @@ class AnswerView extends WatchUi.View {
             Theme.cross(dc, cx, h * 18 / 100, w * 6 / 100, Theme.MUTED);
         }
         Theme.wrapped(dc, cx, h * 45 / 100, w * 80 / 100, h * 38 / 100, Gfx.FONT_SMALL, text, Theme.FG);
-        Theme.text(dc, cx, h * 73 / 100, Gfx.FONT_XTINY,
-                   ok && !"Mac".equals(Nav.session.askAgent) ? "Full answer in Thoughts" : "Saved in Thoughts", Theme.MUTED);
+        var agent = Nav.session.askAgent;
+        var note = !ok || "Mac".equals(agent) ? "Saved in Thoughts" : "Notion".equals(agent) ? "Also in Thoughts" : "Full answer in Thoughts";
+        Theme.text(dc, cx, h * 73 / 100, Gfx.FONT_XTINY, note, Theme.MUTED);
         Theme.hint(dc, "Start for home");
     }
 }
