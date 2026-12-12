@@ -49,4 +49,4 @@
 ## Verification
 - Backend 66/66 tests, 8 of them for cleanup and dictation; bridge 20/20 (*mock*).
 - Live OpenAI cleanup call from the Mac: "um so uh can you ask agent flow to like set a timer for 10 minutes on my garmen" → "Can you ask AgentFlow to set a timer for 10 minutes on my Garmin?" (1.96 s).
-- On the watch: pending (P2-1 cleanup + word list; P2-2 Type on Mac).
+- On the watch: **PASS, verified on hardware 2026-12-12** (P2-1 cleanup + word list; P2-2 Type on Mac).
