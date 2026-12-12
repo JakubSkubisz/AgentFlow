@@ -45,4 +45,5 @@
   over once, single-use state, other devices and watch tokens refused, declined, unknown and
   failed sign-ins, refresh, the limit of 5 pending sign-ins, and off without keys.
 - iPhone and watch builds succeed.
-- Hardware: NO-1, pending.
+- Hardware: NO-1 PASS. Connected twice; the watch's Send to → Notion saved a page.
+- Request log: uvicorn's access log hides the callback's query (`app/logredact.py`), so OAuth codes are never written.

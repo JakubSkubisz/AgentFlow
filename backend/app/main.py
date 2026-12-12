@@ -10,6 +10,7 @@ from .agents import Agent, make_agent
 from .agents.runner import TaskRunner
 from .api import accounts, bridge, devhooks, diagnostics, notion, pairing, recordings, tasks
 from .config import Settings
+from . import logredact
 from .db import make_engine, make_sessionmaker
 from .security import RateLimiter
 from .cleanup import Cleaner, make_cleaner
@@ -24,6 +25,7 @@ def create_app(
     cleaner: Optional[Cleaner] = None,
     mailer: Optional[Mailer] = None,
 ) -> FastAPI:
+    logredact.install()
     settings = settings or Settings.from_env()
     if settings.database_url.startswith("sqlite:///./"):
         settings.data_dir.mkdir(parents=True, exist_ok=True)
