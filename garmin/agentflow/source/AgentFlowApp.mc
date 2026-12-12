@@ -49,7 +49,14 @@ module Nav {
     function review() { var v = new ReviewView(); show(v, new ReviewDelegate(v)); }
     function error() { var v = new ErrorView(); show(v, new ErrorDelegate(v)); }
     function saved(title, sub) { show(new SavedView(title, sub), new SavedDelegate()); }
-    function ask(agentName) { session.ask(agentName); }
+    function ask(agentName) {
+        if (session.isShort()) {
+            var v = new ShortSendView(agentName);
+            show(v, new ShortSendDelegate(v));
+        } else {
+            session.ask(agentName);
+        }
+    }
     function asking() { var v = new AskingView(); show(v, new AskingDelegate(v)); }
     function approve() { var v = new AskApprovalView(); show(v, new AskApprovalDelegate(v)); }
     function answer(text, ok) { show(new AnswerView(text, ok), new AnswerDelegate()); }

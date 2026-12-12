@@ -22,6 +22,8 @@ class Session {
     const MAX_RECORD_MS = 31000;    // phone caps at 30 s and stops by itself
     const ASK_TIMEOUT_MS = 100000;  // the phone gives up at 90 s and says so
     const CODE_TIMEOUT_MS = 1260000; // Claude Code: the phone gives up at 20 min
+    const HOLD_MS = 600;            // START held longer than this = hold-to-talk: letting go stops
+    const SHORT_WORDS = 3;          // fewer words than this need an explicit Send before Ask
 
     var state = S_IDLE;
     var transcript = "";
@@ -40,8 +42,11 @@ class Session {
     var approvalRisky = false;   // Phase 5: "Are you sure?"
     var approvalAlways = false;  // Phase 5: "Always" offered
     var mic = null;
+    var holdDown = false;      // START is still held since it started this recording
+    var pressAt = 0;
 
     hidden var _timer = null;
+    hidden var _quietUntil = 0;
 
     function initialize() {
         mic = new PhoneMic(self);
@@ -58,11 +63,69 @@ class Session {
             fail(ready);
             return;
         }
+        holdDown = false;
         transcript = "";
         state = S_STARTING;
         _arm(START_TIMEOUT_MS, method(:onStartTimeout));
         mic.start();
         Nav.recording();
+    }
+
+    // START pressed down on Home. A quick press then works as before (press again to
+    // stop); holding it past HOLD_MS makes letting go stop the recording.
+    function pressStart() {
+        start();
+        holdDown = true;
+        pressAt = System.getTimer();
+    }
+
+    // START let go, on whichever voice screen is showing. Returns true if it was handled.
+    function releaseStart() {
+        if (!holdDown) { return false; }
+        holdDown = false;
+        var now = System.getTimer();
+        _quietUntil = now + 400;      // the same press must not also count as a select
+        if (now - pressAt >= HOLD_MS) {
+            if (state == S_RECORDING) {
+                stop();
+            } else if (state == S_STARTING) {
+                fail("Keep holding until it buzzes, then talk.");
+            }
+        }
+        return true;
+    }
+
+    // Hold-to-talk is on: the user is still holding START.
+    function holding() {
+        return holdDown && System.getTimer() - pressAt >= HOLD_MS;
+    }
+
+    // Select events from the press that started the recording are ignored.
+    function selectIgnored() {
+        var now = System.getTimer();
+        if (holdDown && now - pressAt > MAX_RECORD_MS + 5000) { holdDown = false; }  // a lost release never locks START
+        return holdDown || now < _quietUntil;
+    }
+
+    // Short-recording guard (roadmap #4): fewer than SHORT_WORDS words need an explicit Send.
+    function wordCount() {
+        var n = 0;
+        var inWord = false;
+        var cs = transcript.toCharArray();
+        for (var i = 0; i < cs.size(); i++) {
+            var c = cs[i];
+            if (c == ' ' || c == '\n' || c == '\t') {
+                inWord = false;
+            } else if (!inWord) {
+                n += 1;
+                inWord = true;
+            }
+        }
+        return n;
+    }
+
+    function isShort() {
+        return wordCount() < SHORT_WORDS;
     }
 
     function stop() {
