@@ -23,7 +23,7 @@ class SettingsMenu extends WatchUi.Menu2 {
         addItem(pairItem);
         addItem(new WatchUi.MenuItem("Microphone", Nav.session.micName() + " · armed in phone app", :mic, {}));
         addItem(new WatchUi.MenuItem("Test buzzes", "Feel each alert", :buzzes, {}));
-        addItem(new WatchUi.MenuItem("AgentFlow", "v0.1 · Phase 1 preview", :about, {}));
+        addItem(new WatchUi.MenuItem("AgentFlow", "v0.2 · 12 Dec · Save/Ask", :about, {}));
         checkServer();
     }
 
