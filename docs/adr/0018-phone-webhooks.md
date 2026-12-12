@@ -58,4 +58,4 @@
   signature over a non-ASCII body.
 - **Server:** backend 86/86, including the test receiver: off by default, and it logs no words.
 - **iPhone:** the build succeeds.
-- **Hardware:** WH-1, pending.
+- **Hardware:** WH-1 PASS. The test, saved-thought, ask and result deliveries all reached the dev receiver.
