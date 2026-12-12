@@ -66,9 +66,11 @@ def test_search_by_meaning(env):
     _, tok, _, _ = connect(client, app, phone)
     at = tok["access_token"]
     out = call(client, at, "search_thoughts", query="running")        # no shared word with T1
-    assert T1 in out and T2 not in out and T3 not in out
+    lines = out.splitlines()[1:]
+    assert lines[0].startswith(f"strong · - [{T1}]")                   # found by meaning, ranked first
+    assert all(T1 in l or l.startswith("possible · ") for l in lines)
     out = call(client, at, "search_thoughts", query="groceries")
-    assert out.splitlines()[1].startswith(f"- [{T2}]")
+    assert out.splitlines()[1].startswith(f"strong · - [{T2}]")
     # an edited thought (answer arrived) is embedded again
     put(client, phone, T3, "Book the dentist for Friday", result="Booked for 9am at the doctor")
     assert T3 in call(client, at, "search_thoughts", query="doctor")
@@ -86,3 +88,4 @@ def test_search_falls_back_to_words_when_embeddings_fail(env, monkeypatch):
     out = call(client, tok["access_token"], "search_thoughts", query="tempo")
     assert T1 in out
     assert "No thoughts match" in call(client, tok["access_token"], "search_thoughts", query="running")
+    assert "strong ·" not in out and "possible ·" not in out              # words only: no labels

@@ -17,7 +17,12 @@ log = logging.getLogger("agentflow.search")
 MAX_ADD_CHARS = 4000
 MAX_ADDS_PER_DAY = 50
 MAX_EMBED_PER_SEARCH = 512
-MIN_SIMILARITY = 0.3        # below this, a meaning match alone isn't shown
+# Measured with text-embedding-3-small (ADR 0022): a one-word query such as "shopping" scores
+# only ~0.17 against "buy batteries for the headlamp", while unrelated notes score 0.0-0.2.
+# So no fixed cut-off separates them: return the closest matches, labelled, and let the AI
+# app that asked judge them.
+MIN_SIMILARITY = 0.12       # below this, a meaning match alone isn't shown
+STRONG = 0.35               # labelled "strong" at or above this (or on a word match)
 KEYWORD_BOOST = 0.25
 
 
@@ -44,27 +49,29 @@ def ensure_embeddings(db: Session, account: str, embedder: Embedder) -> None:
         db.commit()
 
 
-def hybrid(db: Session, account: str, q: str, limit: int, embedder: Optional[Embedder]) -> list[SyncedThought]:
-    """Meaning and words together. Without an embedder (or if it fails): words only."""
+def hybrid(db: Session, account: str, q: str, limit: int,
+           embedder: Optional[Embedder]) -> list[tuple[SyncedThought, Optional[bool]]]:
+    """Meaning and words together, best first, each with strong=True/False (None: words only).
+    Without an embedder (or if it fails): word matches only."""
     if embedder is None:
-        return keyword(db, account, q, limit)
+        return [(t, None) for t in keyword(db, account, q, limit)]
     try:
         ensure_embeddings(db, account, embedder)
         qv = embedder.embed([q])[0]
     except Exception as e:   # the service is down or refused: still answer with word matches
         log.warning("embeddings unavailable (%s); word search only", type(e).__name__)
         db.rollback()
-        return keyword(db, account, q, limit)
+        return [(t, None) for t in keyword(db, account, q, limit)]
     rows = [t for t in db.scalars(select(SyncedThought).where(SyncedThought.account_id == account))
             if t.embedding]
     if not rows:
-        return keyword(db, account, q, limit)
+        return [(t, None) for t in keyword(db, account, q, limit)]
     sims = np.stack([from_blob(t.embedding) for t in rows]) @ qv
     words = {t.id for t in keyword(db, account, q, 200)}
     scored = [(float(s) + (KEYWORD_BOOST if t.id in words else 0.0), t) for s, t in zip(sims, rows)
               if t.id in words or s >= MIN_SIMILARITY]
     scored.sort(key=lambda x: (x[0], x[1].created_at), reverse=True)
-    return [t for _, t in scored[:limit]]
+    return [(t, s >= STRONG) for s, t in scored[:limit]]
 
 
 def client_name(db: Session, client_id: str) -> str:

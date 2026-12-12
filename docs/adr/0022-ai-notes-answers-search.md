@@ -35,8 +35,13 @@
   the dot product. Measured: unit length after normalising. On dummy sentences, "what did I say
   about running" scores 0.42 against "tempo run at 5:10 pace" and 0.16 against "buy oat milk".
   The cut-off is 0.3.
-- **Ranking:** meaning and words together. A word match adds 0.25, and a meaning-only match
-  needs at least 0.3.
+- **Ranking:** meaning and words together. A word match adds 0.25. Results are labelled
+  **strong** (0.35 or more, or a word match) or **possible** (at least 0.12). The AI app that
+  asked judges the possible ones.
+- **Changed after the first hardware test (2026-12-12):** a fixed 0.3 cut-off hid the right
+  note. "shopping" scored 0.17 against "buy batteries for the headlamp", while unrelated notes
+  scored 0.0–0.2, so no single number separates them. "things I need to buy" scored 0.41. The
+  tool description also tells the app to try concrete phrasings for broad topics.
 - **Fallback:** if the service fails, search falls back to words only.
 - **What is embedded:** only synced thoughts, plus their answers, and only when someone searches:
   - at most 512 per search, in batches of 128;

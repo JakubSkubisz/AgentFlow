@@ -95,7 +95,9 @@ def build(sm: sessionmaker, public_url: str, embedder: Optional[Embedder] = None
     @server.tool(title="Search thoughts", annotations=READ_ONLY)
     def search_thoughts(query: str, limit: int = 10) -> str:
         """Search the person's synced voice notes (and their agents' answers) by meaning and by
-        words: "what did I say about running?" also finds "tempo run". Best matches first.
+        words: "what did I say about running?" also finds "tempo run". Returns the closest
+        matches, best first, each marked strong or possible: judge the possible ones yourself.
+        For broad topics ("shopping"), also try concrete phrasings ("things I need to buy").
         Returns ids to pass to get_thought."""
         account = _account_id()
         q = " ".join(query.split())[:300]
@@ -108,7 +110,10 @@ def build(sm: sessionmaker, public_url: str, embedder: Optional[Embedder] = None
             rows = search.hybrid(db, account, q, limit, embedder)
         if not rows:
             return f"No thoughts match “{q}”."
-        return f"{len(rows)} thought(s) for “{q}”, best first:\n" + "\n".join(_line(t) for t in rows)
+        def mark(strong):
+            return "" if strong is None else ("strong · " if strong else "possible · ")
+        return (f"{len(rows)} thought(s) for “{q}”, best first:\n"
+                + "\n".join(f"{mark(s)}{_line(t)}" for t, s in rows))
 
     @server.tool(title="Add a thought", annotations=ADDS)
     def add_thought(text: str) -> str:
