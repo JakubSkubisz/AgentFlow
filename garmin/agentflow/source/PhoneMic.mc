@@ -4,8 +4,11 @@
 //                   {"cmd" => "dest", "d" => "note" | "claude" | "claudeCode"}  (Review: Save / Ask)
 //                   {"cmd" => "redo"}  (Review: Redo, the phone drops the last thought)
 //                   {"cmd" => "askCancel"}  (Back while waiting for Claude)
+//                   {"cmd" => "approve", "id" => String, "allow" => 0 | 1}  (Claude Code prompt)
 //   phone -> watch: {"type" => "state" | "transcript" | "error", "text" => String}
 //                   {"type" => "answer" | "askError", "text" => String}  (Ask Claude, Phase 3)
+//                   {"type" => "step", "text" => String}  (Claude Code progress)
+//                   {"type" => "approval", "id" => String, "text" => String, "secs" => Number}
 // State texts the watch acts on: "recording", "transcribing", "queued" (no signal:
 // the capture waits on the phone), "waiting" (with "n" => captures waiting).
 using Toybox.Communications;
@@ -50,6 +53,10 @@ class PhoneMic {
         Communications.transmit({ "cmd" => "askCancel" }, null, new QuietListener());
     }
 
+    function decide(id, allow) {
+        Communications.transmit({ "cmd" => "approve", "id" => id, "allow" => allow ? 1 : 0 }, null, new QuietListener());
+    }
+
     hidden function _send(cmd) {
         Communications.transmit({ "cmd" => cmd, "t" => System.getTimer() }, null, new PhoneMicListener(_session, cmd));
     }
@@ -73,6 +80,15 @@ class PhoneMic {
             _session.onTranscript(text instanceof Lang.String ? text : "");
         } else if ("answer".equals(type)) {
             _session.onAnswer(text instanceof Lang.String ? text : "Answer ready on your phone");
+        } else if ("step".equals(type)) {
+            if (text instanceof Lang.String) { _session.onStep(text); }
+        } else if ("approval".equals(type)) {
+            var id = d["id"];
+            var secs = d["secs"];
+            if (id instanceof Lang.String) {
+                _session.onApproval(id, text instanceof Lang.String ? text : "Run a command",
+                                    secs instanceof Lang.Number ? secs : 120);
+            }
         } else if ("askError".equals(type)) {
             _session.onAskError(text instanceof Lang.String ? text : "Claude couldn't answer.");
         } else if ("error".equals(type)) {

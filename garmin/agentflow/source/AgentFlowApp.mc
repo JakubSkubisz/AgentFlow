@@ -51,6 +51,7 @@ module Nav {
     function saved(title, sub) { show(new SavedView(title, sub), new SavedDelegate()); }
     function ask(agentName) { session.ask(agentName); }
     function asking() { var v = new AskingView(); show(v, new AskingDelegate(v)); }
+    function approve() { var v = new AskApprovalView(); show(v, new AskApprovalDelegate(v)); }
     function answer(text, ok) { show(new AnswerView(text, ok), new AnswerDelegate()); }
 
     function agents() { var v = new AgentView(); show(v, new AgentDelegate(v)); }

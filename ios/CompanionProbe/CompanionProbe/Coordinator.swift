@@ -201,6 +201,7 @@ final class Coordinator: ObservableObject {
         case "dest": setDestination(m["d"] as? String)
         case "redo": dropLastThought()
         case "askCancel": cancelAsk()
+        case "approve": decideApproval(m)
         default: append("watch: unknown message")
         }
     }
@@ -228,51 +229,70 @@ final class Coordinator: ObservableObject {
         } catch { reportError("Mic: \(error.localizedDescription)") }
     }
 
-    /// Review on the watch: Save (note) or Ask (an agent). Ask Claude is real (Phase 3);
-    /// Claude Code is still a preview on the watch until the desktop bridge (Phase 4).
+    /// Review on the watch: Save (note) or Ask (an agent): Claude (Phase 3) or Claude Code
+    /// on the user's Mac through the desktop bridge (Phase 4).
     private func setDestination(_ raw: String?) {
         guard let t = lastThought, let raw, let d = Thought.Destination(rawValue: raw) else { return }
         t.destination = d
         try? thoughts.save()
         append("watch: \(d == .note ? "saved as a note" : "ask \(d.label)")")
-        if d == .claude { askClaude(t) }
+        if d == .claude { askAgent(t, agent: "claude") }
+        if d == .claudeCode { askAgent(t, agent: "claude_code") }
     }
 
-    // MARK: Ask Claude (Phase 3, ADR 0008)
+    // MARK: Ask Claude / Claude Code (Phase 3, ADR 0008; Phase 4, ADR 0009)
 
-    private static let askDeadline: TimeInterval = 90
     private var asking: (thought: Thought, taskID: String?)?
     private var askCancelled = false
+    private var shownApprovalID: String?
 
-    /// Sends the transcript, exactly as spoken, to Claude through the server, waits for the
-    /// answer (bounded), stores it in Thoughts and sends the short version to the watch.
-    private func askClaude(_ t: Thought) {
+    /// Sends the transcript, exactly as spoken, to an agent through the server and relays
+    /// what comes back: progress and permission prompts (Claude Code) to the watch, the
+    /// answer to the watch (short) and to Thoughts (full). Every wait is bounded.
+    private func askAgent(_ t: Thought, agent: String) {
+        let code = agent == "claude_code"
+        let name = code ? "Claude Code" : "Claude"
+        let deadline: TimeInterval = code ? 20 * 60 : 90
         let prompt = t.originalTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard asking == nil else { askFailed(t, "Already asking. Wait for the answer.", log: "ask: busy"); return }
         guard !prompt.isEmpty else { askFailed(t, "Nothing to ask.", log: "ask: empty transcript"); return }
         asking = (t, nil)
         askCancelled = false
+        shownApprovalID = nil
         t.askStateRaw = "asking"; t.askError = nil; t.result = nil
         try? thoughts.save()
+        if code { Notifier.requestPermissionOnce() }
         let key = "ask-\(t.id.uuidString.prefix(13))-\(Int(Date().timeIntervalSince1970))"
         let started = Date()
         Task {
             do {
-                var task = try await backend.createTask(agent: "claude", prompt: prompt, key: key,
+                var task = try await backend.createTask(agent: agent, prompt: prompt, key: key,
                                                         recordingID: t.serverRecordingID)
                 asking?.taskID = task.id
                 t.taskID = task.id
                 try? thoughts.save()
-                append("ask: task \(task.id.prefix(8)) \(task.status)")
+                append("ask \(name): task \(task.id.prefix(8)) \(task.status)")
                 var misses = 0
+                var lastStep: String?
                 while !task.finished {
                     if askCancelled { await backend.cancelTask(task.id); return }
-                    if Date().timeIntervalSince(started) > Self.askDeadline {
+                    if Date().timeIntervalSince(started) > deadline {
                         await backend.cancelTask(task.id)
-                        askFailed(t, "Claude took too long. Try again.", log: "ask: timed out")
+                        askFailed(t, "\(name) took too long. Stopped.", log: "ask: timed out")
                         return
                     }
-                    try? await Task.sleep(for: .milliseconds(task.status == "queued" ? 500 : 800))
+                    if let step = task.step, step != lastStep {
+                        lastStep = step
+                        link.send(["type": "step", "text": String(step.prefix(60))])
+                    }
+                    if let a = task.approval, a.id != shownApprovalID {
+                        shownApprovalID = a.id
+                        append("ask: approval \(a.id.prefix(8)) for \(a.tool)")
+                        link.send(["type": "approval", "id": a.id, "text": String((a.title ?? a.tool).prefix(60)),
+                                   "secs": a.expires_in_s ?? 120])
+                        Notifier.post(title: "\(name) needs your OK", body: a.title ?? a.tool, id: a.id)
+                    }
+                    try? await Task.sleep(for: .milliseconds(task.status == "queued" ? 700 : 1000))
                     do { task = try await backend.getTask(task.id); misses = 0 }
                     catch {   // brief network blips: keep polling, but not forever
                         misses += 1
@@ -284,10 +304,11 @@ final class Coordinator: ObservableObject {
                 case "completed":
                     t.result = task.answer
                     t.answerModel = task.model
+                    t.costUSD = task.cost_usd
                     t.askStateRaw = "answered"
                     try? thoughts.save()
-                    append("ask: answered in \(secs) s (\(task.model ?? "?"))")
-                    link.send(["type": "answer", "text": String((task.summary ?? "Answer ready").prefix(120))])
+                    append("ask \(name): done in \(secs) s\(task.cost_usd.map { String(format: ", $%.3f", $0) } ?? "")")
+                    link.send(["type": "answer", "text": String((task.summary ?? "Done").prefix(120))])
                     asking = nil
                     await backend.ackTask(task.id)
                 case "cancelled":
@@ -295,14 +316,16 @@ final class Coordinator: ObservableObject {
                     asking = nil
                     append("ask: cancelled")
                 default:
-                    askFailed(t, task.error ?? "Claude couldn't answer. Try again.", log: "ask: failed after \(secs) s")
+                    t.costUSD = task.cost_usd
+                    askFailed(t, task.error ?? "\(name) couldn't finish. Try again.", log: "ask: failed after \(secs) s")
                     await backend.ackTask(task.id)
                 }
             } catch {
                 if askCancelled { return }
                 let text: String
-                if let e = error as? APIError, e.status == 403 { text = "Ask isn't allowed for this phone yet." }
-                else if let e = error as? APIError, e.status == 429 { text = "Too many questions. Wait a bit." }
+                if let e = error as? APIError, e.status == 503 { text = "Your Mac isn't connected. Start AgentFlow on the Mac." }
+                else if let e = error as? APIError, e.status == 403 { text = "Ask isn't allowed for this phone yet." }
+                else if let e = error as? APIError, e.status == 429 { text = "Too many requests. Wait a bit." }
                 else { text = Self.watchMessage(for: error).replacingOccurrences(of: "Upload failed", with: "Couldn't ask") }
                 askFailed(t, text, log: "ask: \(error.localizedDescription)")
             }
@@ -326,6 +349,18 @@ final class Coordinator: ObservableObject {
         try? thoughts.save()
         append("watch: ask cancelled")
         if let id = a.taskID { Task { await backend.cancelTask(id) } }
+    }
+
+    /// Watch answered a Claude Code permission prompt. Only a person decides (ADR 0009).
+    private func decideApproval(_ m: [String: Any]) {
+        guard let taskID = asking?.taskID, let aid = m["id"] as? String else { return }
+        let allow = (m["allow"] as? Int ?? 0) == 1 || (m["allow"] as? Bool ?? false)
+        append("watch: \(allow ? "allowed" : "denied") \(aid.prefix(8))")
+        Notifier.clear(id: aid)
+        Task {
+            do { try await backend.decide(taskID: taskID, approvalID: aid, allow: allow) }
+            catch { append("approval send failed: \(error.localizedDescription)") }
+        }
     }
 
     /// Review on the watch: Redo throws this capture away before recording again.

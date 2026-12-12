@@ -12,7 +12,8 @@ enum {
     S_PROCESSING,   // stopped, waiting for the transcript
     S_REVIEW,
     S_ERROR,
-    S_ASKING        // Ask Claude: waiting for the answer via the phone (Phase 3)
+    S_ASKING,       // Ask Claude / Claude Code: waiting for the answer via the phone
+    S_APPROVAL      // Claude Code asks permission; only the user decides (ADR 0009)
 }
 
 class Session {
@@ -20,6 +21,7 @@ class Session {
     const RESULT_TIMEOUT_MS = 30000;
     const MAX_RECORD_MS = 31000;    // phone caps at 30 s and stops by itself
     const ASK_TIMEOUT_MS = 100000;  // the phone gives up at 90 s and says so
+    const CODE_TIMEOUT_MS = 1260000; // Claude Code: the phone gives up at 20 min
 
     var state = S_IDLE;
     var transcript = "";
@@ -29,6 +31,11 @@ class Session {
     var lastLatencyMs = -1;
     var waiting = 0;    // captures waiting on the phone for signal
     var askStartedAt = 0;
+    var askAgent = "Claude";
+    var askStep = "";
+    var approvalId = null;
+    var approvalText = "";
+    var approvalSecs = 120;
     var mic = null;
 
     hidden var _timer = null;
@@ -84,36 +91,63 @@ class Session {
     // Review → Ask → agent chosen. Claude is real (Phase 3, ADR 0008): the phone sends
     // the transcript and the answer comes back. Claude Code stays a preview until Phase 4.
     function ask(agentName) {
-        if ("Claude Code".equals(agentName)) {
-            mic.choose("claudeCode");
-            Nav.task(agentName, false);
-            return;
-        }
-        mic.choose("claude");
+        var code = "Claude Code".equals(agentName);
+        mic.choose(code ? "claudeCode" : "claude");
+        askAgent = agentName;
+        askStep = code ? "Starting on your Mac" : "";
         state = S_ASKING;
         askStartedAt = System.getTimer();
-        _arm(ASK_TIMEOUT_MS, method(:onAskTimeout));
+        _arm(code ? CODE_TIMEOUT_MS : ASK_TIMEOUT_MS, method(:onAskTimeout));
         Nav.asking();
     }
 
+    function asking() {
+        return state == S_ASKING || state == S_APPROVAL;
+    }
+
     function cancelAsk() {
-        if (state != S_ASKING) { return; }
+        if (!asking()) { return; }
         mic.cancelAsk();
         discard();
     }
 
+    function onStep(text) as Void {
+        if (!asking()) { return; }
+        askStep = text;
+        Nav.refresh();
+    }
+
+    // Claude Code wants to run something. Show it until the user answers.
+    function onApproval(id, text, secs) as Void {
+        if (!asking()) { return; }
+        approvalId = id;
+        approvalText = text;
+        approvalSecs = secs;
+        state = S_APPROVAL;
+        Nav.approve();
+    }
+
+    function decide(allow) {
+        if (state != S_APPROVAL || approvalId == null) { return; }
+        mic.decide(approvalId, allow);
+        approvalId = null;
+        state = S_ASKING;
+        askStep = allow ? "Allowed. Continuing" : "Denied. Stopping";
+        Nav.asking();
+    }
+
     function onAnswer(text) as Void {
-        if (state != S_ASKING) { return; }
+        if (!asking()) { return; }
         _finishAsk(text, true);
     }
 
     function onAskError(text) as Void {
-        if (state != S_ASKING) { return; }
+        if (!asking()) { return; }
         _finishAsk(text, false);
     }
 
     function onAskTimeout() as Void {
-        if (state == S_ASKING) { _finishAsk("No answer yet. Check Thoughts on your phone.", false); }
+        if (asking()) { _finishAsk("No answer yet. Check Thoughts on your phone.", false); }
     }
 
     hidden function _finishAsk(text, ok) {
@@ -124,7 +158,7 @@ class Session {
     }
 
     function askElapsedMs() {
-        return state == S_ASKING ? System.getTimer() - askStartedAt : 0;
+        return asking() ? System.getTimer() - askStartedAt : 0;
     }
 
     // Review → Redo: drop this capture and record again.

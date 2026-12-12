@@ -60,6 +60,8 @@ final class Thought {
     var askStateRaw: String? = nil      // asking | answered | failed | cancelled
     var askError: String? = nil
     var answerModel: String? = nil
+    /// What the request cost on the user's own Claude account, when known (Claude Code).
+    var costUSD: Double? = nil
 
     init(source: String, durationSeconds: Double) {
         id = UUID()

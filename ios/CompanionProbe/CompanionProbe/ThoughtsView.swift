@@ -130,7 +130,7 @@ struct ThoughtDetailView: View {
                 Section("Cleaned up") { Text(c).textSelection(.enabled) }
             }
             if let r = thought.result, !r.isEmpty {
-                Section(thought.destination == .claude ? "Claude's answer" : "Result") {
+                Section(thought.destination == .claude ? "Claude's answer" : thought.destination == .claudeCode ? "Claude Code's report" : "Result") {
                     Text((try? AttributedString(markdown: r, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(r))
                         .textSelection(.enabled)
                     if thought.answerModel == "mock" {
@@ -138,7 +138,7 @@ struct ThoughtDetailView: View {
                     }
                 }
             } else if thought.askStateRaw == "asking" {
-                Section("Claude's answer") { Label("Asking Claude…", systemImage: "ellipsis.bubble") }
+                Section(thought.destination.label) { Label("Working…", systemImage: "ellipsis.bubble") }
             }
             if let e = thought.askError, thought.askStateRaw == "failed" {
                 Section("Problem") { Text(e).foregroundStyle(.red) }
@@ -162,6 +162,7 @@ struct ThoughtDetailView: View {
                 LabeledContent("Destination", value: thought.destination.label)
                 LabeledContent("Status", value: thought.status.label)
                 if let m = thought.answerModel { LabeledContent("Answered by", value: m) }
+                if let c = thought.costUSD { LabeledContent("Cost", value: String(format: "$%.3f", c)) }
                 Toggle("Pinned", isOn: $thought.pinned)
             }
             Section {

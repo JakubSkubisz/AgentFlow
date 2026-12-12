@@ -109,7 +109,25 @@ final class BackendClient {
         let error: String?
         let model: String?
         let is_mock: Bool?
+        let step: String?
+        let cost_usd: Double?
+        let approval: PendingApproval?
         var finished: Bool { ["completed", "failed", "cancelled"].contains(status) }
+    }
+
+    struct PendingApproval: Decodable {
+        let id: String
+        let tool: String
+        let title: String?
+        let detail: String?
+        let expires_in_s: Int?
+    }
+
+    /// Answers a Claude Code permission prompt (Phase 4, ADR 0009).
+    func decide(taskID: String, approvalID: String, allow: Bool) async throws {
+        struct R: Decodable { let status: String }
+        let _: R = try await json("POST", "/v0/tasks/\(taskID)/approvals/\(approvalID)",
+                                  body: ["decision": allow ? "allow" : "deny"])
     }
 
     /// Asks an agent. The idempotency key makes a retried request the same task (never billed twice).

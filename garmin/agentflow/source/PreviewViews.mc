@@ -10,7 +10,7 @@ using Toybox.WatchUi;
 
 class AgentView extends WatchUi.View {
     const AGENTS = ["Claude", "Claude Code"];
-    const SUBS = ["Answers on your phone", "Preview only"];
+    const SUBS = ["Answers on your phone", "On your Mac"];
     var sel = 0;
     var cx = 0;
     var rowY = [0, 0];
