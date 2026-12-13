@@ -9,6 +9,11 @@ the user stopped testing for the day). **Section 0 is the newest state; read it 
 
 ---
 
+## 00. Whole-system review (2026-12-12, late)
+Five reviewers walked real scenarios through watch, phone, Mac, backend and product:
+**docs/REVIEW-2026-12-12.md**. Start with its "Fix first" table (F1–F8, all re-checked in code),
+then the workflow list. Nothing was changed by the review itself.
+
 ## 0. Latest: integrations finished (2026-12-12, evening)
 
 The integrations plan the user chose is **done**: phone webhooks → Notion → MCP server → voice
