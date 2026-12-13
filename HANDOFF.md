@@ -14,6 +14,21 @@ Five reviewers walked real scenarios through watch, phone, Mac, backend and prod
 **docs/REVIEW-2026-12-12.md**. Start with its "Fix first" table (F1–F8, all re-checked in code),
 then the workflow list. Nothing was changed by the review itself.
 
+## 000. Business model (user's direction, 2026-12-12 — not built yet, needs an ADR)
+- **Garmin app: free.** The only paid part is a subscription in the **iPhone app** (Apple in-app purchase).
+- **Pricing:** $39/year (auto-renewing, 7-day free trial), no monthly plan. **$80 "Founder Lifetime"**
+  (one-time non-consumable purchase) for the first ~500 buyers / the beta, then raise lifetime to ~$99–129.
+- Same fair-use limit (daily recording cap, ADR 0014) for annual and lifetime.
+- Suggested split (to confirm): free = watch capture + Thoughts library + ~10 recordings/day + Ask Claude
+  (user's own Claude); paid = unlimited recordings, Claude Code with watch approvals, Notion / webhooks /
+  Type on Mac, AI apps searching and adding thoughts (MCP).
+- Economics checked: ~$0.0015/recording transcription → heavy user (20/day) ≈ $11/yr; Apple keeps 15%
+  (Small Business Program) → ~$33/yr net per annual user, ~$68 once per lifetime buyer.
+- Before selling: "Fix first" list in docs/REVIEW-2026-12-12.md, Apple review test of the always-armed
+  background mic (biggest go/no-go risk), server off the Mac, privacy notice.
+- Apple Watch: not now. Anthropic shipped a free official Claude Apple Watch app on 2026-12-01; only
+  Claude Code control + capture-to-memory would be worth adding later (would change the "Garmin only" rule in CLAUDE.md).
+
 ## 0. Latest: integrations finished (2026-12-12, evening)
 
 The integrations plan the user chose is **done**: phone webhooks → Notion → MCP server → voice
