@@ -62,7 +62,8 @@ final class WatchLink: NSObject, IQDeviceEventDelegate, IQAppMessageDelegate {
     func send(_ message: [String: Any], completion: ((String) -> Void)? = nil) {
         guard let app else { completion?("no watch selected"); return }
         let started = Date()
-        let what = "\(message["type"] ?? "?")/\((message["type"] as? String) == "transcript" ? "…" : (message["text"] ?? ""))"
+        // Type and length only: answers, steps and commands are private (review 2026-12-12, F7).
+        let what = "\(message["type"] ?? "?")/\((message["text"] as? String)?.count ?? 0) chars"
         ciq.sendMessage(message, to: app, progress: { _, _ in }, completion: { result in
             let ms = Int(Date().timeIntervalSince(started) * 1000)
             DiagLog.write("→watch \(what): \(NSStringFromSendMessageResult(result)) in \(ms) ms")

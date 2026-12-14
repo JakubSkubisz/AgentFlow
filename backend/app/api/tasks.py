@@ -99,6 +99,17 @@ def purge_old_tasks(db: Session, retention_hours: int) -> int:
     return len(old)
 
 
+MAC_MISSED = "Your Mac didn't pick it up in time. Nothing ran."
+
+
+def fail_if_unclaimed(t: Task, max_s: int) -> bool:
+    """A queued task older than max_s fails for good: the Mac must never run it later."""
+    if t.status == TaskState.QUEUED.value and t.created_at < utcnow() - dt.timedelta(seconds=max_s):
+        t.status, t.error, t.finished_at = TaskState.FAILED.value, MAC_MISSED, utcnow()
+        return True
+    return False
+
+
 def _own(db: Session, ctx: AuthContext, task_id: str) -> Task:
     t = db.get(Task, task_id)
     if t is None or t.device_id != ctx.device.id:
@@ -159,9 +170,13 @@ def create(
 
 
 @router.get("/{task_id}")
-def get_task(task_id: str, ctx: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> dict:
+def get_task(task_id: str, request: Request, ctx: AuthContext = Depends(get_auth),
+             db: Session = Depends(get_db)) -> dict:
     ctx.require_scope(SCOPE_AGENT_ASK)
     t = _own(db, ctx, task_id)
+    s = request.app.state.settings
+    if (t.agent in ("claude_code", "dictate") or s.agent == "bridge") and fail_if_unclaimed(t, s.limits.unclaimed_task_s):
+        audit(db, "task.unclaimed", device_id=ctx.device.id, detail={"task_id": t.id})
     a = pending_approval(db, t) if t.status == TaskState.AWAITING_APPROVAL.value else None
     db.commit()   # persists a lazily expired approval
     return _view(t, a)

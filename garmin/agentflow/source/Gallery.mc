@@ -46,7 +46,7 @@ class Gallery {
             var v = new ReviewView(); _show("review-routed", v, new ReviewDelegate(v));
         } else if (_i == 7) {
             s.transcript = "Okay"; s.route = ""; s.transcriptCleaned = false;
-            var v = new ReviewView(); _show("review-short", v, new ReviewDelegate(v));
+            var v = new ReviewView(); v.redo(); _show("review-short-redo-armed", v, new ReviewDelegate(v));
         } else if (_i == 8) {
             var v = new AgentView(); v.sel = 3; _show("agents", v, new AgentDelegate(v));
         } else if (_i == 9) {
@@ -57,11 +57,12 @@ class Gallery {
             var v = new AskingView(); _show("asking", v, new AskingDelegate(v));
         } else if (_i == 11) {
             s.state = S_APPROVAL; s.approvalSecs = 120; s.approvalRisky = false; s.approvalAlways = true;
-            s.approvalText = "Run: npm test -- --runInBand src/login/login.test.ts";
+            s.approvalText = "Run: npx playwright test tests/login.spec.ts --project=chromium --reporter=line --workers=2";
             var v = new AskApprovalView(); _show("approval-always", v, new AskApprovalDelegate(v));
         } else if (_i == 12) {
             s.approvalRisky = true; s.approvalAlways = false;
-            s.approvalText = "Delete: rm -rf build/cache and node_modules/.vite";
+            // The longest text the phone sends (120 characters, the real command since review F2).
+            s.approvalText = "Run: cd app/frontend && npm ci && npx playwright test test … workers=2 --retries=0 --timeout=60000 ; rm -rf ~/Documents";
             var v = new AskApprovalView(); _show("approval-risky", v, new AskApprovalDelegate(v));
         } else if (_i == 13) {
             var v = new AskApprovalView(); v.step = 2; _show("approval-sure", v, new AskApprovalDelegate(v));

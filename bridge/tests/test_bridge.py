@@ -86,14 +86,14 @@ def test_success_runs_users_claude_with_native_permissions(cfg, monkeypatch, tmp
 def test_command_allowed_on_watch(cfg, monkeypatch, tmp_path):
     s = FakeServer(decisions=["allowed"])
     run(cfg, s, monkeypatch, tmp_path, {"calls": [{"tool": "Bash", "input": BASH, "ask": True}]})
-    assert s.approvals == [("Bash", "Print 2+2", BASH["command"])]
+    assert s.approvals == [("Bash", "Run: " + BASH["command"], BASH["command"])]   # the command, not the description
     assert s.finished["ok"]
 
 
 def test_command_denied_stops_task(cfg, monkeypatch, tmp_path):
     s = FakeServer(decisions=["denied"])
     run(cfg, s, monkeypatch, tmp_path, {"calls": [{"tool": "Bash", "input": BASH, "ask": True}]})
-    assert s.finished == {"ok": False, "error": "Stopped: you denied “Print 2+2”", "cost_usd": 0.03,
+    assert s.finished == {"ok": False, "error": "Stopped: you denied “Run: python3 -c 'print(2+2)'”", "cost_usd": 0.03,
                           "model": "claude-test"}
 
 
@@ -193,7 +193,13 @@ def test_config_rejects_home_and_http(tmp_path):
 
 
 def test_fmt():
-    assert fmt.approval_title("Bash", {"command": "npm test"}) == "npm test"
+    assert fmt.approval_title("Bash", {"command": "npm test", "description": "Run the tests"}) == "Run: npm test"
+    long = "pytest -q " + "x" * 400 + " ; rm -rf ~/Documents"
+    assert fmt.approval_detail("Bash", {"command": long}).endswith("rm -rf ~/Documents")   # risk sees it all
+    shown = fmt.approval_title("Bash", {"command": long})
+    assert len(shown) <= fmt.WATCH_CHARS and shown.endswith("rm -rf ~/Documents")   # the end always reaches the watch
+    import os
+    assert fmt.approval_title("Edit", {"file_path": os.path.expanduser("~/.zshrc")}) == "Edit ~/.zshrc"
     assert fmt.approval_title("WebFetch", {"url": "https://example.com/a"}) == "Open example.com"
     assert fmt.progress_step("Edit", {"file_path": "/a/b/app.py"}) == "Editing app.py"
     assert fmt.split_summary("Did it.\n\n**Summary: Fixed the bug**") == ("Fixed the bug", "Did it.")

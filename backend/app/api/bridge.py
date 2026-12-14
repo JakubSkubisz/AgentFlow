@@ -30,7 +30,7 @@ from ..deps import get_auth, get_db
 from ..models import Account, AllowRule, Approval, Device, Task, utcnow
 from ..risk import is_risky
 from ..security import SCOPE_BRIDGE, AuthContext, audit
-from .tasks import settle_approval
+from .tasks import fail_if_unclaimed, settle_approval
 
 router = APIRouter(prefix="/v0/bridge", tags=["bridge"])
 
@@ -117,14 +117,24 @@ def claim(request: Request, ctx: AuthContext = Depends(get_auth)):
     sm = request.app.state.sessionmaker
     bridge = request.app.state.bridge
     acct = ctx.device.account_id
-    deadline = time.monotonic() + request.app.state.settings.limits.long_poll_s
+    limits = request.app.state.settings.limits
+    deadline = time.monotonic() + limits.long_poll_s
+    with sm() as db:   # anything left over from while this Mac was away fails, never runs late (F5)
+        stale = db.scalars(select(Task).join(Device, Device.id == Task.device_id).where(
+            Task.status == TaskState.QUEUED.value,
+            Device.account_id == acct if acct is not None else Device.account_id.is_(None)))
+        for t in stale:
+            if fail_if_unclaimed(t, limits.unclaimed_task_s):
+                audit(db, "task.unclaimed", device_id=ctx.device.id, detail={"task_id": t.id})
+        db.commit()
     while True:
         bridge.beat(acct, bridge.projects(acct))   # a waiting bridge is online
         with sm() as db:
             agents = ["claude_code", "dictate"] + (["claude"] if request.app.state.settings.agent == "bridge" else [])
             owner = Device.account_id == acct if acct is not None else Device.account_id.is_(None)
             t = db.scalar(select(Task).join(Device, Device.id == Task.device_id)
-                          .where(Task.agent.in_(agents), Task.status == TaskState.QUEUED.value, owner)
+                          .where(Task.agent.in_(agents), Task.status == TaskState.QUEUED.value, owner,
+                                 Task.created_at >= utcnow() - dt.timedelta(seconds=limits.unclaimed_task_s))
                           .order_by(Task.created_at).limit(1))
             if t is not None:
                 t.status, t.claimed_at, t.started_at = TaskState.RUNNING.value, utcnow(), utcnow()

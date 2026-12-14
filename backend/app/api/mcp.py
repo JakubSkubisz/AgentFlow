@@ -273,12 +273,22 @@ def approve_page(request: Request, req: str = "") -> HTMLResponse:
         return HTMLResponse("<!doctype html><meta charset=utf-8><title>Expired</title>"
                             "<p style='font:17px system-ui;margin:48px'>This sign-in link has expired. "
                             "Start again from your AI app.</p>", status_code=404, headers=PAGE_HEADERS)
-    import json
-    name = html.escape(p.client_name)
-    body = (PAGE.replace("__NAMEJS__", json.dumps(p.client_name).replace("<", "\\u003c"))
-            .replace("__NAME__", name).replace("__CODE__", f"{p.code[:3]} {p.code[3:]}")
-            .replace("__REQ__", json.dumps(p.req)))
+    values = {"__NAMEJS__": _js(p.client_name), "__NAME__": html.escape(p.client_name),
+              "__CODE__": f"{p.code[:3]} {p.code[3:]}", "__REQ__": _js(p.req)}
+    # One pass: text put in for one placeholder is never scanned for another (an app's
+    # self-chosen name could otherwise smuggle "__NAME__" into the script).
+    body = _PLACEHOLDER.sub(lambda m: values[m.group(0)], PAGE)
     return HTMLResponse(body, headers=PAGE_HEADERS)
+
+
+_PLACEHOLDER = re.compile(r"__NAMEJS__|__NAME__|__CODE__|__REQ__")
+
+
+def _js(value: str) -> str:
+    """A JavaScript string literal that is safe inside an inline <script>."""
+    import json
+    return (json.dumps(value).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+            .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
 
 
 @router.get("/oauth/approve/status", include_in_schema=False)

@@ -364,7 +364,8 @@ final class Coordinator: ObservableObject {
                     if let a = task.approval, a.id != shownApprovalID {
                         shownApprovalID = a.id
                         append("ask: approval \(a.id.prefix(8)) for \(a.tool)")
-                        link.send(["type": "approval", "id": a.id, "text": String((a.title ?? a.tool).prefix(60)),
+                        // The real command or path (≤120 characters; longer ones count as risky on the server).
+                        link.send(["type": "approval", "id": a.id, "text": String((a.title ?? a.tool).prefix(120)),
                                    "secs": a.expires_in_s ?? 120,
                                    "risky": a.risky == true ? 1 : 0, "always": a.can_always == true ? 1 : 0])
                         Notifier.post(title: "\(name) needs your OK", body: a.title ?? a.tool, id: a.id)

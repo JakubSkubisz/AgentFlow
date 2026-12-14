@@ -31,6 +31,9 @@ class Limits:
     approval_ttl_s: int = 120                 # unanswered approvals are denied
     bridge_offline_after_s: int = 60          # no heartbeat for this long = Mac offline
     long_poll_s: float = 20.0
+    # A task the Mac hasn't picked up by now fails instead of running later (review 2026-12-12, F5):
+    # a morning "Type on my Mac" must never be typed into whatever is open when the Mac wakes.
+    unclaimed_task_s: int = 90
 
 
 @dataclass(frozen=True)

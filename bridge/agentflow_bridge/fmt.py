@@ -18,12 +18,30 @@ def _name(inp: dict[str, Any]) -> str:
     return os.path.basename(str(p)) or "a file"
 
 
+# What the phone passes to the watch. Longer commands keep their start and their end: the watch's
+# "Are you sure?" screen shows the end, where an appended "; rm -rf …" would be.
+WATCH_CHARS = 120
+_HALF = (WATCH_CHARS - 3) // 2
+# The server accepts this much detail; the risk check reads all of it.
+DETAIL_CHARS = 2000
+
+
+def _path(inp: dict[str, Any]) -> str:
+    p = str(inp.get("file_path") or inp.get("path") or inp.get("notebook_path") or "a file")
+    home = os.path.expanduser("~")
+    return "~" + p[len(home):] if p.startswith(home + "/") else p
+
+
 def approval_title(tool: str, inp: dict[str, Any]) -> str:
-    """What Claude Code wants to do, in a few words ("Run the tests")."""
+    """What the watch shows: the real command or path, never Claude's own description of it
+    (review 2026-12-12, F2: text in a repo could make a bad command read "Run the tests")."""
     if tool == "Bash":
-        return clip(inp.get("description") or inp.get("command") or "Run a command", 60)
+        cmd = " ".join(str(inp.get("command") or "").split())
+        if len(cmd) > WATCH_CHARS - 5:
+            cmd = cmd[:_HALF - 5].rstrip() + " … " + cmd[-_HALF:].lstrip()
+        return "Run: " + cmd
     if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
-        return clip(f"Edit {_name(inp)}", 60)
+        return clip(f"Edit {_path(inp)}", WATCH_CHARS)
     if tool == "WebFetch":
         return clip(f"Open {urlparse(str(inp.get('url', ''))).netloc or 'a web page'}", 60)
     if tool == "WebSearch":
@@ -32,13 +50,14 @@ def approval_title(tool: str, inp: dict[str, Any]) -> str:
 
 
 def approval_detail(tool: str, inp: dict[str, Any]) -> str:
+    """The whole request, for the server's risk check (it was cut at 300 characters, F3)."""
     if tool == "Bash":
-        return clip(inp.get("command", ""), 300)
+        return clip(inp.get("command", ""), DETAIL_CHARS)
     if "file_path" in inp:
-        return clip(inp["file_path"], 300)
+        return clip(inp["file_path"], DETAIL_CHARS)
     if "url" in inp:
-        return clip(inp["url"], 300)
-    return clip(str(inp), 300)
+        return clip(inp["url"], DETAIL_CHARS)
+    return clip(str(inp), DETAIL_CHARS)
 
 
 def progress_step(tool: str, inp: dict[str, Any]) -> str:

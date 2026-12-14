@@ -14,6 +14,9 @@ import SwiftData
 @MainActor
 final class UploadQueue {
     static let maxAttempts = 10
+    /// Retrying goes on for at least this long, so a night with the Mac asleep or a long trail run
+    /// doesn't turn captures into "Failed" (review 2026-12-12, F6). Still bounded: clips go after keepDays.
+    static let keepTrying: TimeInterval = 24 * 3600
     static let keepDays: Double = 7
     /// Gap after the n-th failed attempt: 30 s, 1, 2, 4, 8, 16 min, then every 30 min.
     static func backoff(afterFailures n: Int) -> TimeInterval { min(30 * pow(2, Double(max(n - 1, 0))), 1800) }
@@ -129,6 +132,7 @@ final class UploadQueue {
 
     private func drainDue() async {
         if DemoMode.active { return }   // sample data: never upload
+        if !online { return }           // no network: wait; "network back" retries everything at once
         for t in waiting() where (t.nextAttemptAt ?? .distantPast) <= Date() {
             _ = await attempt(t)
             if t.status == .saved { onSavedLater?(t) }
@@ -167,8 +171,9 @@ final class UploadQueue {
             if tries > 1 { log?("Uploaded a waiting capture (try \(tries))") }
             t.serverRecordingID = r.id
             t.nextAttemptAt = nil
-            if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                context.delete(t)   // nothing was said: don't clutter the library
+            let nothingSaid = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            if nothingSaid {
+                context.delete(t)   // nothing was said: don't clutter the library (t is not read after this)
             } else {
                 t.originalTranscript = text          // exactly as transcribed, never changed
                 t.cleanedText = r.cleaned            // tidied copy, if the cleanup passed its check
@@ -179,10 +184,12 @@ final class UploadQueue {
             onWaitingChanged?(waitingCount)
             let rid = r.id, backend = backend
             Task { await backend.ack(rid) }   // stored here, so the server forgets the words
-            return .transcript(t.displayText.isEmpty ? text : t.displayText)
+            return .transcript(nothingSaid || t.displayText.isEmpty ? text : t.displayText)
         } catch {
             let message = Coordinator.watchMessage(for: error)
-            if Self.isRetryable(error) && t.attempts < Self.maxAttempts {
+            if !online { t.attempts = max(t.attempts - 1, 0) }   // a try with no network doesn't count
+            let stillTrying = t.attempts < Self.maxAttempts || Date().timeIntervalSince(t.createdAt) < Self.keepTrying
+            if Self.isRetryable(error) && stillTrying {
                 t.nextAttemptAt = Date().addingTimeInterval(Self.backoff(afterFailures: t.attempts))
                 t.errorMessage = message
                 try? context.save()
@@ -194,7 +201,7 @@ final class UploadQueue {
             t.status = .failed
             t.nextAttemptAt = nil
             t.errorMessage = t.attempts >= Self.maxAttempts && !message.hasPrefix("Daily speech limit")
-                ? "Couldn't send after \(Self.maxAttempts) tries. Tap Retry."
+                ? "Couldn't send for a day. Tap Retry."
                 : message
             try? context.save()
             onWaitingChanged?(waitingCount)

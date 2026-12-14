@@ -226,6 +226,24 @@ def test_page_escapes_names_and_blocks_framing(env):
     assert page.headers["x-frame-options"] == "DENY" and "frame-ancestors 'none'" in page.headers["content-security-policy"]
 
 
+def test_app_name_cannot_inject_script(env):
+    """Review F1: a name carrying a placeholder used to be re-substituted inside the script."""
+    import json
+    client, app, phone, _ = env
+    evil = '__NAME__"+`:0}globalThis.PWN=1//\\'
+    cid = register(client, name=evil)
+    _, challenge = pkce()
+    r = client.get("/authorize", params={"response_type": "code", "client_id": cid, "redirect_uri": CB,
+                                         "code_challenge": challenge, "code_challenge_method": "S256"},
+                   follow_redirects=False)
+    page = client.get(r.headers["location"].replace(BASE, "")).text
+    script = page.split("<script>", 1)[1].split("</script>", 1)[0]
+    literal = json.dumps(evil)
+    # The name appears in the script only as one complete JSON string, twice, and nowhere else.
+    assert script.count(literal) == 2
+    assert script.replace(literal, '""').count("PWN") == 0
+
+
 def test_no_mcp_without_public_url(settings, transcriber):
     client = TestClient(create_app(settings, transcriber))
     assert client.get("/.well-known/oauth-authorization-server").status_code == 404

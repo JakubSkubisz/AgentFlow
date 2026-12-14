@@ -188,8 +188,19 @@ class ReviewView extends WatchUi.View {
     var redoX = 0;
     var btnY = 0;
     var btnW = 0;
+    hidden var _redoArmedAt = -1;
 
     function initialize() { View.initialize(); }
+
+    // Redo deletes this capture on the phone, so it takes two presses within 3 s
+    // (review 2026-12-12, F4: one press of DOWN, or a swipe, used to throw it away).
+    function redo() {
+        if (redoArmed()) { _redoArmedAt = -1; Nav.session.redo(); return; }
+        _redoArmedAt = System.getTimer();
+        WatchUi.requestUpdate();
+    }
+
+    function redoArmed() { return _redoArmedAt >= 0 && System.getTimer() - _redoArmedAt < 3000; }
 
     function onUpdate(dc) {
         var w = dc.getWidth();
@@ -219,8 +230,10 @@ class ReviewView extends WatchUi.View {
             Theme.pill(dc, saveX, btnY, btnW, Theme.BTN_H, Theme.GREEN, "Save", 0xEAF3DE);
             Theme.pill(dc, askX, btnY, btnW, Theme.BTN_H, Theme.PURPLE, "Ask", Theme.FG);
         }
-        Theme.pill(dc, redoX, btnY, btnW, Theme.BTN_H, Theme.SURFACE, "Redo", Theme.FG);
-        Theme.hint(dc, routed ? "Start: send · Up: other" : "Up: ask · Down: redo");
+        var armed = redoArmed();
+        Theme.pill(dc, redoX, btnY, btnW, Theme.BTN_H, armed ? Theme.AMBER : Theme.SURFACE, armed ? "Sure?" : "Redo",
+                   armed ? 0x412402 : Theme.FG);
+        Theme.hint(dc, armed ? "Again to delete & redo" : routed ? "Start: send · Up: other" : "Up: ask · Down: redo");
     }
 }
 
@@ -235,7 +248,13 @@ class ReviewDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
     function onPreviousPage() { Nav.agents(); return true; }
-    function onNextPage() { Nav.session.redo(); return true; }
+    // Not a behaviour: a swipe up is also "next page" on touch watches. Only the DOWN button
+    // reaches onKey (the SDK calls onKey when the behaviour returns false).
+    function onNextPage() { return false; }
+    function onKey(evt as WatchUi.KeyEvent) as Lang.Boolean {
+        if (evt.getKey() == WatchUi.KEY_DOWN) { _v.redo(); return true; }
+        return false;
+    }
     function onBack() { Nav.session.discard(); return true; }
 
     function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean {
@@ -245,7 +264,7 @@ class ReviewDelegate extends WatchUi.BehaviorDelegate {
         } else if (Theme.hit(p[0], p[1], _v.askX, _v.btnY, _v.btnW, Theme.BTN_H)) {
             if (routed()) { Nav.session.save(); } else { Nav.agents(); }
         } else if (Theme.hit(p[0], p[1], _v.redoX, _v.btnY, _v.btnW, Theme.BTN_H)) {
-            Nav.session.redo();
+            _v.redo();
         }
         return true;
     }

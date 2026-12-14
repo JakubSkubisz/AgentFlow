@@ -8,7 +8,7 @@ out="${1:?out dir}"; shift
 devices=("${@:-fr265 fr265s}"); [ $# -eq 0 ] && devices=(fr265 fr265s)
 sdk="$(cat "$HOME/Library/Application Support/Garmin/ConnectIQ/current-sdk.cfg")"
 export PATH="/opt/homebrew/opt/openjdk@21/bin:$PATH"
-pgrep -f "ConnectIQ.app" >/dev/null || { open -a "$sdk/bin/ConnectIQ.app"; sleep 6; }
+open -a "$sdk/bin/ConnectIQ.app"; sleep 6   # also brings a hidden simulator window forward
 for d in "${devices[@]}"; do
   AGENTFLOW_GALLERY=1 "$root/scripts/build-watch.sh" agentflow "$d" >/dev/null
   mkdir -p "$out/$d"; rm -f "$out/$d"/*.png

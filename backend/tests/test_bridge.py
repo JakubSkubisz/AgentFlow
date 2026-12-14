@@ -179,3 +179,33 @@ def test_dictate_goes_to_the_mac(settings, transcriber):
         "id": tid, "agent": "dictate", "prompt": "Hello there", "project": None, "allow": []}
     client.post(f"/v0/bridge/tasks/{tid}/finish", headers=b, json={"ok": True, "summary": "Typed on your Mac"})
     assert client.get(f"/v0/tasks/{tid}", headers=auth).json()["summary"] == "Typed on your Mac"
+
+
+def test_old_tasks_fail_instead_of_running_late(settings, transcriber):
+    """Review 2026-12-12, F5: a Mac waking up hours later must never run (or type) old requests."""
+    app, client, auth, b = fast_app(settings, transcriber)
+    beat(client, b)
+    typed = client.post("/v0/tasks", json={"agent": "dictate", "prompt": "hi Sam"},
+                        headers={**auth, "Idempotency-Key": "dict-key-0001"}).json()["id"]
+    code = ask_code(client, auth).json()["id"]
+    with app.state.sessionmaker() as db:     # the Mac went to sleep before picking them up
+        for t in db.scalars(select(Task)):
+            t.created_at -= dt.timedelta(hours=3)
+        db.commit()
+    assert client.post("/v0/bridge/claim", headers=b).status_code == 204       # nothing runs
+    for tid in (typed, code):
+        seen = client.get(f"/v0/tasks/{tid}", headers=auth).json()
+        assert seen["status"] == "failed" and "didn't pick it up" in seen["error"]
+    fresh = ask_code(client, auth, key="code-key-0002").json()["id"]           # new requests still work
+    assert client.post("/v0/bridge/claim", headers=b).json()["id"] == fresh
+
+
+def test_phone_learns_quickly_when_the_mac_never_claims(settings, transcriber):
+    app, client, auth, b = fast_app(settings, transcriber)
+    beat(client, b)
+    tid = ask_code(client, auth).json()["id"]
+    with app.state.sessionmaker() as db:
+        db.get(Task, tid).created_at -= dt.timedelta(seconds=120)
+        db.commit()
+    seen = client.get(f"/v0/tasks/{tid}", headers=auth).json()
+    assert seen["status"] == "failed" and seen["error"].startswith("Your Mac didn't pick it up")

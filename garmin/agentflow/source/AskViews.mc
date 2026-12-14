@@ -3,6 +3,7 @@
 // (Ask Claude ADR 0008, Claude Code ADR 0009, Type on Mac, Notion ADR 0019).
 using Toybox.Graphics as Gfx;
 using Toybox.Lang;
+using Toybox.System;
 using Toybox.Timer;
 using Toybox.WatchUi;
 
@@ -171,6 +172,7 @@ class AnswerDelegate extends WatchUi.BehaviorDelegate {
 // Allow needs two presses; risky ones also ask "Are you sure?". Back or no answer denies,
 // and the server denies on expiry too, so the watch can't be the weak link.
 class AskApprovalView extends WatchUi.View {
+    const TAIL = 56;            // characters of the end shown on "Are you sure?" (server: risk.WATCH_CHARS)
     // Steps: 0 = ask, 1 = armed ("press again"), 2 = "Are you sure?" (risky only)
     var step = 0;
     var choice = 1;            // 1 allow once, 2 always allow
@@ -183,11 +185,16 @@ class AskApprovalView extends WatchUi.View {
     hidden var _timer = null;
     hidden var _left = 120;
     hidden var _armedAt = 0;
+    hidden var _shownAt = 0;
 
     function initialize() {
         View.initialize();
         _left = Nav.session.approvalSecs - 3;   // a little margin for the trip back
+        _shownAt = System.getTimer();
     }
+
+    // A press already on its way when the prompt pops up must not count (review 2026-12-12).
+    hidden function settled() { return System.getTimer() - _shownAt >= 1000; }
 
     function onShow() {
         if (_timer == null) {
@@ -212,10 +219,10 @@ class AskApprovalView extends WatchUi.View {
 
     // Start / the green button: press once to arm, again to confirm; risky ones then ask
     // "Are you sure?" (Yes = the green button a third time).
-    function allow() { _press(1); }
+    function allow() { if (settled()) { _press(1); } }
 
     function always() {
-        if (!canAlways() || step == 2) { return; }
+        if (!canAlways() || step == 2 || !settled()) { return; }
         _press(2);
     }
 
@@ -258,15 +265,22 @@ class AskApprovalView extends WatchUi.View {
         Theme.clear(dc);
         if (step == 2) {
             Theme.text(dc, cx, h * 18 / 100, Gfx.FONT_SMALL, "Are you sure?", Theme.RED);
-            Theme.wrapped(dc, cx, h * 39 / 100, w * 78 / 100, h * 24 / 100, Gfx.FONT_XTINY, s.approvalText, Theme.FG);
-            Theme.text(dc, cx, h * 58 / 100, Gfx.FONT_XTINY, "Can't easily be undone", Theme.AMBER);
+            // Long commands: the first screen showed the start, this one shows the end (review F2).
+            var t = s.approvalText;
+            var long = t.length() > TAIL;
+            Theme.wrapped(dc, cx, h * 40 / 100, w * 84 / 100, h * 29 / 100, Gfx.FONT_XTINY,
+                          long ? "…" + t.substring(t.length() - TAIL, t.length()) : t, Theme.FG);
+            Theme.text(dc, cx, h * 58 / 100, Gfx.FONT_XTINY, long ? "That's how it ends" : "Can't easily be undone", Theme.AMBER);
             Theme.pill(dc, allowX, btnY, btnW, Theme.BTN_H, Theme.RED, "Yes, run", 0xFCEBEB);
             Theme.pill(dc, denyX, btnY, btnW, Theme.BTN_H, Theme.SURFACE, "No", Theme.FG);
             Theme.hint(dc, "Back = No");
             return;
         }
         Theme.title(dc, "Claude Code wants to", s.approvalRisky ? Theme.RED : Theme.AMBER);
-        Theme.wrapped(dc, cx, h * 38 / 100, w * 80 / 100, h * 27 / 100, Gfx.FONT_SMALL, s.approvalText, Theme.FG);
+        // Long commands get the small font and the whole box (their end follows on "Are you sure?").
+        var long = s.approvalText.length() > 48;
+        Theme.wrapped(dc, cx, h * 39 / 100, w * (long ? 86 : 80) / 100, h * (long ? 31 : 27) / 100,
+                      long ? Gfx.FONT_XTINY : Gfx.FONT_SMALL, s.approvalText, Theme.FG);
         var left = "Expires in " + Theme.mmss(_left * 1000);
         Theme.text(dc, cx, h * 58 / 100, Gfx.FONT_XTINY, s.approvalRisky ? "Risky · " + left : left,
                    s.approvalRisky ? Theme.RED : Theme.MUTED);
@@ -289,7 +303,12 @@ class AskApprovalDelegate extends WatchUi.BehaviorDelegate {
 
     function onSelect() { _v.allow(); return true; }
     function onBack() { _v.deny(); return true; }
-    function onNextPage() { _v.always(); return true; }      // Down button: Always
+    // Always is the DOWN button only, never a swipe (a swipe up is also "next page").
+    function onNextPage() { return false; }
+    function onKey(evt as WatchUi.KeyEvent) as Lang.Boolean {
+        if (evt.getKey() == WatchUi.KEY_DOWN) { _v.always(); return true; }
+        return false;
+    }
 
     function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean {
         var p = evt.getCoordinates();
