@@ -20,7 +20,7 @@ hardware yet.
 | **Reminders:** "Remind me to call Sam at 5" → Review shows "Reminder / Call Sam / today 5:00 PM" → START sets an iPhone reminder (EventKit), whose alert mirrors to the watch | 0026 | Phrase tests 54/54 (`scripts/test-reminder-parse.sh`). Gallery OK on fr265/fr265s. Server accepts `reminder`. |
 | **Walk away:** BACK on Working leaves (task keeps running); START → "Stop it?"; Home shows "Claude Code working", DOWN shows it; the phone re-shows a waiting approval / missed answer when AgentFlow opens, and calls `openAppRequest` + iPhone notification when the watch is away; approvals last 300 s; "Claude Code in <folder>, …" picks the Mac folder | 0027 | Voice tests 33/33, backend 112, builds clean. All 25 gallery screens checked on fr265/fr265s (**simulator only**). The Working screen's one-line hint was clipped by the round edge, so the timer moved next to the name ("Claude Code · 1:15") and the hints became two lines ("Back: leave" / "Start: stop"). Gallery builds no longer transmit (a macOS pop-up stalled an earlier gallery run; the user closed it). |
 
-Hardware tests to run: RM-1 to RM-3 and WA-1 to WA-5 in docs/TECHNICAL_VALIDATION.md.
+Hardware (2026-12-13, ~22:00): RM-1, RM-2, WA-1 and WA-3 **PASS**. WA-2 (an approval while AgentFlow is closed, and whether Garmin shows the open-app prompt) was not run: the test task never asked, since acceptEdits allows new files without asking. Re-test with "delete goodbye.txt". WA-4 (Stop) and RM-3 (Reminders not allowed) are still to test.
 
 ## 00. Whole-system review (2026-12-12, late)
 
