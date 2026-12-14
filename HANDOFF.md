@@ -1,13 +1,26 @@
 # HANDOFF — AgentFlow (for the next session)
 
 Read this file and `CLAUDE.md` first. `CLAUDE.md` has the standing rules; this file has the
-current state and the next tasks. Last updated: 2026-12-12, evening (integrations session ended;
-the user stopped testing for the day). **Section 0 is the newest state; read it first.**
+current state and the next tasks. Last updated: 2026-12-13, night (digest, reminders, walk-away
+built). **Section 0000 is the newest state; read it first.**
 
 - Repo: https://github.com/JakubSkubisz/AgentFlow (private), branch `main`
 - Local path: `/Users/skubi/AgentFlow`
 
 ---
+
+## 0000. Newest: digest, reminders, walk-away (2026-12-13, night)
+
+The user picked three features from the "what else" list. All three are built. None is tested on
+hardware yet.
+
+| Feature | ADR | State |
+|---|---|---|
+| **Evening digest:** a Claude app scheduled task at 9:01 PM puts the day's thoughts into Tasks / Ideas / Questions and adds one note "Evening digest · …" via MCP | 0025, docs/EVENING_DIGEST.md | Task `agentflow-evening-digest` created. **The first run (21:01) stopped: Claude Code's sign-in to the `agentflow` MCP server is gone.** The server saw 401 and no token refresh. The user must sign in again (`/mcp` → agentflow), then press Run now on the task. |
+| **Reminders:** "Remind me to call Sam at 5" → Review shows "Reminder / Call Sam / today 5:00 PM" → START sets an iPhone reminder (EventKit), whose alert mirrors to the watch | 0026 | Phrase tests 54/54 (`scripts/test-reminder-parse.sh`). Gallery OK on fr265/fr265s. Server accepts `reminder`. |
+| **Walk away:** BACK on Working leaves (task keeps running); START → "Stop it?"; Home shows "Claude Code working", DOWN shows it; the phone re-shows a waiting approval / missed answer when AgentFlow opens, and calls `openAppRequest` + iPhone notification when the watch is away; approvals last 300 s; "Claude Code in <folder>, …" picks the Mac folder | 0027 | Voice tests 33/33, backend 112, builds clean. The gallery stopped at screen 14 because a macOS pop-up opened during the simulator run (not answered by Claude). Screens 15–25 (home-working, asking-code, stop-ask, review-code-folder) are **not yet checked**. Gallery builds no longer transmit. |
+
+Hardware tests to run: RM-1 to RM-3 and WA-1 to WA-5 in docs/TECHNICAL_VALIDATION.md.
 
 ## 00. Whole-system review (2026-12-12, late)
 

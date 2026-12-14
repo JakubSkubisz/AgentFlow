@@ -29,12 +29,21 @@ struct ContentView: View {
                 } message: {
                     Text("Your thoughts stay on this iPhone. Sign in again with your email.")
                 }
-                Section("Claude") {
+                Section {
                     NavigationLink {
                         ClaudeSetupView()
                     } label: {
                         LabeledContent("Use Claude through", value: c.claudeAccess == .apiKey ? "API key"
                                        : c.claudeAccess == .plan ? "Claude plan (Mac)" : "Not set")
+                    }
+                    if !c.macProjects.isEmpty {
+                        LabeledContent("Claude Code folders", value: c.macProjects.joined(separator: ", "))
+                    }
+                } header: {
+                    Text("Claude")
+                } footer: {
+                    if let first = c.macProjects.first {
+                        Text("Claude Code works in \(first) unless you name another folder first: \u{201C}Claude Code in \(c.macProjects.last ?? first), run the tests\u{201D}. After you press Send you can leave: Back keeps it running, and your watch buzzes when it's done or needs your OK.")
                     }
                 }
                 Section {
@@ -84,6 +93,7 @@ struct ContentView: View {
                          ? "The watch works with your phone locked. Only the moments between START and stop on the watch (plus half a second before) are recorded; nothing else is kept. A phone call pauses it until you open this app."
                          : "Off: keep this app open on screen while you use the watch. Turn on to arm the mic every time this app opens.")
                 }
+                RemindersSection()
                 Section("Push-to-talk") {
                     Button(c.isRecording ? "Stop" : "Record (phone test)") { c.toggleRecording() }
                         .foregroundStyle(c.isRecording ? .red : .accentColor)
@@ -104,5 +114,31 @@ struct ContentView: View {
             .navigationTitle("Setup")
 
         }
+    }
+}
+
+/// ADR 0026: "Remind me to call Sam at 5" on the watch adds an iPhone reminder.
+private struct RemindersSection: View {
+    @ObservedObject private var r = Reminders.shared
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        Section {
+            LabeledContent("Reminders", value: r.statusText)
+            if !r.allowed {
+                Button(r.notAsked ? "Allow Reminders" : "Open iPhone Settings") {
+                    if r.notAsked {
+                        Task { await r.requestAccess() }
+                    } else if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+            }
+        } header: {
+            Text("Reminders")
+        } footer: {
+            Text("Start a recording with \u{201C}Remind me\u{201D}, for example \u{201C}Remind me to call Sam at 5\u{201D}. The watch shows the time it understood; press Start to set it. It goes in your Reminders app, and its alert buzzes your watch like other notifications.")
+        }
+        .onChange(of: phase) { _, p in if p == .active { r.refresh() } }
     }
 }

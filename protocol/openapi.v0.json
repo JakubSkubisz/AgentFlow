@@ -1209,6 +1209,58 @@
         }
       }
     },
+    "/v0/tasks/projects": {
+      "get": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Mac Projects",
+        "description": "ADR 0027: the folders on this account's Mac that Claude Code may work in, so the phone can\nmatch \"Claude Code in <folder>, \u2026\". The first is the default.",
+        "operationId": "mac_projects_v0_tasks_projects_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Mac Projects V0 Tasks Projects Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v0/tasks/{task_id}": {
       "get": {
         "tags": [
@@ -3088,7 +3140,7 @@
           },
           "destination": {
             "type": "string",
-            "pattern": "^(note|claude|claude_code|mac|notion)$",
+            "pattern": "^(note|claude|claude_code|mac|notion|reminder)$",
             "title": "Destination",
             "default": "note"
           },

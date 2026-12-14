@@ -41,7 +41,9 @@ class Session {
     var approvalSecs = 120;
     var approvalRisky = false;   // Phase 5: "Are you sure?"
     var approvalAlways = false;  // Phase 5: "Always" offered
+    var bgAgent = "";            // ADR 0027: a task left running while the watch shows other screens
     var mic = null;
+    hidden var _opened = false;  // ADR 0027: Home has shown once (messages before that are stale)
 
     hidden var _timer = null;
 
@@ -120,9 +122,11 @@ class Session {
         var code = "Claude Code".equals(agentName);
         var mac = "Type on Mac".equals(agentName);    // Phase 2: dictate at the Mac's cursor
         var notion = "Notion".equals(agentName);      // ADR 0019: the phone saves a Notion page
-        mic.choose(code ? "claudeCode" : mac ? "mac" : notion ? "notion" : "claude");
-        askAgent = mac ? "Mac" : agentName;
-        askStep = code ? "Starting on your Mac" : mac ? "Typing at your cursor" : notion ? "Saving a page" : "";
+        var reminder = "Reminder".equals(agentName);  // ADR 0026: the phone adds an iPhone reminder
+        mic.choose(code ? "claudeCode" : mac ? "mac" : notion ? "notion" : reminder ? "reminder" : "claude");
+        askAgent = mac ? "Mac" : reminder ? "Reminders" : agentName;
+        askStep = code ? "Starting on your Mac" : mac ? "Typing at your cursor" : notion ? "Saving a page"
+                : reminder ? "On your iPhone" : "";
         state = S_ASKING;
         askStartedAt = System.getTimer();
         _arm(code ? CODE_TIMEOUT_MS : ASK_TIMEOUT_MS, method(:onAskTimeout));
@@ -133,8 +137,77 @@ class Session {
         return state == S_ASKING || state == S_APPROVAL;
     }
 
+    // ADR 0027: Home is showing. Ask the phone what the watch missed. The first time after
+    // AgentFlow starts it may also show a task still running.
+    function onHome() {
+        mic.ping(!_opened);
+        _opened = true;
+    }
+
+    // ADR 0027: Back on Working leaves the task running. The phone buzzes the watch when it
+    // needs an OK or ends, and Home shows it until then.
+    function leaveAsk() {
+        if (state != S_ASKING) { return; }
+        _disarm();
+        bgAgent = askAgent;
+        state = S_IDLE;
+        transcript = "";
+        Nav.home();
+    }
+
+    // Home → Down while a task runs: its Working screen again (the phone sends the latest step).
+    function resumeAsk() {
+        if (bgAgent.length() == 0 || state != S_IDLE) { return; }
+        askAgent = bgAgent;
+        bgAgent = "";
+        state = S_ASKING;
+        _arm("Claude Code".equals(askAgent) ? CODE_TIMEOUT_MS : ASK_TIMEOUT_MS, method(:onAskTimeout));
+        mic.ping(true);
+        Nav.asking();
+    }
+
+    // ADR 0027: AgentFlow opened (or Home → Down) while a task runs: show its Working screen.
+    function onWorking(agent, step, secs) as Void {
+        if (!_opened) { return; }
+        if (state == S_ASKING) {
+            askStep = step;
+            askStartedAt = System.getTimer() - secs * 1000;
+            Nav.refresh();
+            return;
+        }
+        if (state != S_IDLE && state != S_ERROR) { return; }
+        if (agent != null) { askAgent = agent; }
+        askStep = step;
+        askStartedAt = System.getTimer() - secs * 1000;
+        bgAgent = "";
+        state = S_ASKING;
+        _arm("Claude Code".equals(askAgent) ? CODE_TIMEOUT_MS : ASK_TIMEOUT_MS, method(:onAskTimeout));
+        Nav.asking();
+    }
+
+    // ADR 0027: the phone has no task running and nothing the watch missed. A Working screen
+    // left from a task that ended unseen (e.g. stopped on the Mac) goes home.
+    function onIdle() as Void {
+        if (!_opened) { return; }
+        bgAgent = "";
+        if (state == S_ASKING) {
+            _disarm();
+            state = S_IDLE;
+            Nav.home();
+        } else {
+            Nav.refresh();
+        }
+    }
+
+    // ADR 0027: results and approvals may arrive while Home or an error shows (a task left
+    // running), but never over a recording or Review: the phone sends them again at Home.
+    hidden function _canInterrupt() {
+        return _opened && (asking() || state == S_IDLE || state == S_ERROR);
+    }
+
     function cancelAsk() {
         if (!asking()) { return; }
+        bgAgent = "";
         mic.cancelAsk();
         discard();
     }
@@ -147,7 +220,14 @@ class Session {
 
     // Claude Code wants to run something. Show it until the user answers.
     function onApproval(id, text, secs, risky, always) as Void {
-        if (!asking()) { return; }
+        if (state == S_APPROVAL && id.equals(approvalId)) { return; }    // sent again: already showing
+        if (!_canInterrupt()) { return; }
+        if (!asking()) {                       // ADR 0027: from Home (a task left running) or a reopen
+            askAgent = "Claude Code";
+            askStartedAt = System.getTimer();
+            _arm(CODE_TIMEOUT_MS, method(:onAskTimeout));
+        }
+        bgAgent = "";
         approvalId = id;
         approvalText = text;
         approvalSecs = secs;
@@ -167,13 +247,15 @@ class Session {
         Nav.asking();
     }
 
-    function onAnswer(text) as Void {
-        if (!asking()) { return; }
+    function onAnswer(text, agent) as Void {
+        if (!_canInterrupt()) { return; }
+        if (agent != null) { askAgent = agent; }
         _finishAsk(text, true);
     }
 
-    function onAskError(text) as Void {
-        if (!asking()) { return; }
+    function onAskError(text, agent) as Void {
+        if (!_canInterrupt()) { return; }
+        if (agent != null) { askAgent = agent; }
         _finishAsk(text, false);
     }
 
@@ -183,6 +265,7 @@ class Session {
 
     hidden function _finishAsk(text, ok) {
         _disarm();
+        bgAgent = "";
         state = S_IDLE;
         transcript = "";
         Nav.answer(text, ok);

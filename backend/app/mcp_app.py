@@ -30,7 +30,7 @@ INSTRUCTIONS = (
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
 ADDS = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
-DESTINATIONS = ("note", "claude", "claude_code", "mac", "notion")
+DESTINATIONS = ("note", "claude", "claude_code", "mac", "notion", "reminder")  # reminder: ADR 0026
 MAX_TEXT = 4000
 
 
@@ -145,8 +145,8 @@ def build(sm: sessionmaker, public_url: str, embedder: Optional[Embedder] = None
     @server.tool(title="Recent thoughts", annotations=READ_ONLY)
     def recent_thoughts(limit: int = 10, destination: Optional[str] = None, days: Optional[int] = None) -> str:
         """The person's most recent synced voice notes, newest first. Optional destination filter:
-        note, claude, claude_code (Claude Code tasks on their Mac), mac (typed on the Mac) or notion.
-        Optional days: only notes from the last N days."""
+        note, claude, claude_code (Claude Code tasks on their Mac), mac (typed on the Mac), notion or
+        reminder (iPhone reminders they set by voice). Optional days: only notes from the last N days."""
         account = _account_id()
         limit = max(1, min(int(limit), 50))
         with sm() as db:

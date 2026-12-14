@@ -169,6 +169,17 @@ def create(
     return _view(t)
 
 
+@router.get("/projects")
+def mac_projects(request: Request, ctx: AuthContext = Depends(get_auth)) -> dict:
+    """ADR 0027: the folders on this account's Mac that Claude Code may work in, so the phone can
+    match "Claude Code in <folder>, …". The first is the default."""
+    ctx.require_scope(SCOPE_AGENT_ASK)
+    s = request.app.state.settings
+    bridge = request.app.state.bridge
+    acct = ctx.device.account_id
+    return {"online": bridge.online(acct, s.limits.bridge_offline_after_s), "projects": bridge.projects(acct)}
+
+
 @router.get("/{task_id}")
 def get_task(task_id: str, request: Request, ctx: AuthContext = Depends(get_auth),
              db: Session = Depends(get_db)) -> dict:

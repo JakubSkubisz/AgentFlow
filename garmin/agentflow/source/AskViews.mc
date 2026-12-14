@@ -105,7 +105,8 @@ class AskingView extends WatchUi.View {
         Theme.clear(dc);
         var s = Nav.session;
         var verb = "Claude Code".equals(s.askAgent) ? "Working"
-                 : ("Mac".equals(s.askAgent) || "Notion".equals(s.askAgent)) ? "Sending" : "Thinking";
+                 : ("Mac".equals(s.askAgent) || "Notion".equals(s.askAgent)) ? "Sending"
+                 : "Reminders".equals(s.askAgent) ? "Adding" : "Thinking";
         Theme.title(dc, s.askAgent, Theme.MUTED);
         Theme.text(dc, cx, h * 32 / 100, Gfx.FONT_MEDIUM, verb, Theme.FG);
         // Three dots that light up in turn.
@@ -119,14 +120,43 @@ class AskingView extends WatchUi.View {
             Theme.wrapped(dc, cx, h * 59 / 100, w * 78 / 100, h * 21 / 100, Gfx.FONT_XTINY, s.askStep, Theme.FG);
         }
         Theme.text(dc, cx, h * 74 / 100, Gfx.FONT_XTINY, Theme.mmss(s.askElapsedMs()), Theme.MUTED);
-        Theme.hint(dc, "Back to cancel");
+        Theme.hint(dc, "Back: leave · Start: stop");
     }
 }
 
+// ADR 0027: Back leaves the task running (the watch buzzes when it ends or needs an OK);
+// stopping it is START, then a confirm.
 class AskingDelegate extends WatchUi.BehaviorDelegate {
     function initialize(v) { BehaviorDelegate.initialize(); }
-    function onBack() { Nav.session.cancelAsk(); return true; }
-    function onSelect() { return true; }
+    function onBack() { Nav.session.leaveAsk(); return true; }
+    function onSelect() { Nav.stopAsk(); return true; }
+}
+
+// ---------- Stop? (ADR 0027) ----------
+
+class StopAskView extends WatchUi.View {
+    function initialize() { View.initialize(); }
+
+    function onUpdate(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var cx = w / 2;
+        Theme.clear(dc);
+        Theme.title(dc, Nav.session.askAgent, Theme.MUTED);
+        Theme.text(dc, cx, h * 36 / 100, Gfx.FONT_MEDIUM, "Stop it?", Theme.FG);
+        Theme.wrapped(dc, cx, h * 56 / 100, w * 74 / 100, h * 20 / 100, Gfx.FONT_XTINY,
+                      "Nothing more will run. What's done stays done.", Theme.MUTED);
+        Theme.hint(dc, "Start: stop · Back: no");
+    }
+}
+
+class StopAskDelegate extends WatchUi.BehaviorDelegate {
+    function initialize() { BehaviorDelegate.initialize(); }
+    function onSelect() { Nav.session.cancelAsk(); return true; }
+    function onBack() {
+        if (Nav.session.asking()) { Nav.asking(); } else { Nav.home(); }
+        return true;
+    }
 }
 
 // ---------- Answer ----------
@@ -141,7 +171,10 @@ class AnswerView extends WatchUi.View {
         ok = success;
     }
 
-    function onShow() { Haptics.play(ok ? Haptics.DONE : Haptics.ERROR); }
+    function onShow() {
+        Haptics.play(ok ? Haptics.DONE : Haptics.ERROR);
+        Nav.session.mic.seen();     // ADR 0027: the phone stops keeping it for a later reopen
+    }
 
     function onUpdate(dc) {
         var w = dc.getWidth();
@@ -155,7 +188,8 @@ class AnswerView extends WatchUi.View {
         }
         Theme.wrapped(dc, cx, h * 45 / 100, w * 80 / 100, h * 38 / 100, Gfx.FONT_SMALL, text, Theme.FG);
         var agent = Nav.session.askAgent;
-        var note = !ok || "Mac".equals(agent) ? "Saved in Thoughts" : "Notion".equals(agent) ? "Also in Thoughts" : "Full answer in Thoughts";
+        var note = !ok || "Mac".equals(agent) ? "Saved in Thoughts"
+                 : ("Notion".equals(agent) || "Reminders".equals(agent)) ? "Also in Thoughts" : "Full answer in Thoughts";
         Theme.text(dc, cx, h * 73 / 100, Gfx.FONT_XTINY, note, Theme.MUTED);
         Theme.hint(dc, "Start for home");
     }

@@ -152,6 +152,14 @@ struct ThoughtDetailView: View {
             } else if thought.askStateRaw == "asking" {
                 Section(thought.destination.label) { Label("Working…", systemImage: "ellipsis.bubble") }
             }
+            if thought.destination == .reminder || thought.routeRaw == "reminder" {
+                Section("Reminder") {
+                    LabeledContent("When", value: thought.reminderDue?.formatted(date: .abbreviated, time: .shortened) ?? "No time")
+                    if thought.askStateRaw == "failed" {
+                        Button("Add to Reminders") { c.addReminder(thought) }
+                    }
+                }
+            }
             if let e = thought.askError, thought.askStateRaw == "failed" {
                 Section("Problem") { Text(e).foregroundStyle(.red) }
             }

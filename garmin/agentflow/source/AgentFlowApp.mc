@@ -37,6 +37,9 @@ class AgentFlowApp extends Application.AppBase {
         if (s != null && (s.state == S_STARTING || s.state == S_RECORDING)) {
             s.mic.cancel();
         }
+        // ADR 0027: a task keeps running on the Mac. The phone now buzzes the watch and asks it
+        // to reopen AgentFlow when it needs an OK or ends.
+        if (s != null) { s.mic.away(); }
     }
 
     function getInitialView() {
@@ -61,7 +64,7 @@ module Nav {
     function error() { var v = new ErrorView(); show(v, new ErrorDelegate(v)); }
     function saved(title, sub) { show(new SavedView(title, sub), new SavedDelegate()); }
     function ask(agentName) {
-        if (session.isShort()) {
+        if (session.isShort() && !"Reminder".equals(agentName)) {
             var v = new ShortSendView(agentName);
             show(v, new ShortSendDelegate(v));
         } else {
@@ -69,6 +72,7 @@ module Nav {
         }
     }
     function asking() { var v = new AskingView(); show(v, new AskingDelegate(v)); }
+    function stopAsk() { show(new StopAskView(), new StopAskDelegate()); }
     function approve() { var v = new AskApprovalView(); show(v, new AskApprovalDelegate(v)); }
     function answer(text, ok) { show(new AnswerView(text, ok), new AnswerDelegate()); }
 

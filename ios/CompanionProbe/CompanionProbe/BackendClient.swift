@@ -119,6 +119,7 @@ final class BackendClient {
         let step: String?
         let cost_usd: Double?
         let approval: PendingApproval?
+        let project: String?        // Claude Code: the Mac folder it runs in (ADR 0027)
         var finished: Bool { ["completed", "failed", "cancelled"].contains(status) }
     }
 
@@ -142,10 +143,22 @@ final class BackendClient {
     }
 
     /// Asks an agent. The idempotency key makes a retried request the same task (never billed twice).
-    func createTask(agent: String, prompt: String, key: String, recordingID: String?) async throws -> AgentTask {
+    func createTask(agent: String, prompt: String, key: String, recordingID: String?,
+                    project: String? = nil) async throws -> AgentTask {
         var body: [String: Any] = ["agent": agent, "prompt": prompt]
         if let recordingID { body["recording_id"] = recordingID }
+        if let project { body["project"] = project }
         return try await json("POST", "/v0/tasks", body: body, extraHeaders: ["Idempotency-Key": key])
+    }
+
+    /// ADR 0027: the folders Claude Code may use on this account's Mac (the first is the default).
+    func macProjects() async throws -> [String] {
+        struct R: Decodable { let online: Bool; let projects: [String] }
+        var req = try request("GET", "/v0/tasks/projects")
+        req.timeoutInterval = 15
+        let (data, resp) = try await session.data(for: req)
+        try check(resp, data)
+        return try JSONDecoder().decode(R.self, from: data).projects
     }
 
     func getTask(_ id: String) async throws -> AgentTask {

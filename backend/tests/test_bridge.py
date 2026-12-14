@@ -59,7 +59,7 @@ def test_full_flow_with_approval(settings, transcriber):
     seen = client.get(f"/v0/tasks/{tid}", headers=auth).json()
     assert seen["status"] == "awaiting_approval" and seen["step"] == "Editing README.md"
     assert seen["approval"]["id"] == aid and seen["approval"]["title"] == "Run the tests"
-    assert 0 < seen["approval"]["expires_in_s"] <= 120
+    assert 120 < seen["approval"]["expires_in_s"] <= 300     # ADR 0027: five minutes to walk back
     assert client.get(f"/v0/bridge/approvals/{aid}", headers=b).json()["status"] == "pending"  # long-poll times out
     assert client.post(f"/v0/tasks/{tid}/approvals/{aid}", json={"decision": "allow"}, headers=auth).json()["status"] == "allowed"
     assert client.get(f"/v0/bridge/approvals/{aid}", headers=b).json()["status"] == "allowed"
@@ -133,6 +133,19 @@ def test_unknown_project_and_claude_tasks_not_claimable(settings, transcriber):
     assert ask_code(client, auth, project="/etc").status_code == 422
     client.post("/v0/tasks", json={"agent": "claude", "prompt": "hi"}, headers={**auth, "Idempotency-Key": "chat-0001"})
     assert client.post("/v0/bridge/claim", headers=b).status_code == 204
+
+
+def test_phone_sees_the_macs_folders_and_picks_one(settings, transcriber):
+    """ADR 0027: "Claude Code in <folder>, …" needs the folder names on the phone."""
+    app, client, auth, b = fast_app(settings, transcriber)
+    assert client.get("/v0/tasks/projects", headers=auth).json() == {"online": False, "projects": []}
+    assert client.get("/v0/tasks/projects").status_code == 401
+    beat(client, b, projects=("sandbox", "web-app"))
+    assert client.get("/v0/tasks/projects", headers=auth).json() == {"online": True, "projects": ["sandbox", "web-app"]}
+    t = ask_code(client, auth, project="web-app").json()
+    assert t["project"] == "web-app"
+    assert ask_code(client, auth, key="code-key-0002").json()["project"] == "sandbox"   # the first is the default
+    assert client.get("/v0/tasks/projects", headers=b).status_code == 403                 # not the Mac's token
 
 
 def test_bridge_offline_after_silence(settings, transcriber):

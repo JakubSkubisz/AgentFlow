@@ -29,8 +29,9 @@ Authenticated endpoints need `Authorization: Bearer <token>`.
 Supported formats: `ogg/opus`, `wav/lpcm` (watch), `m4a/aac` (phone).
 
 ## Claude Code tasks and the desktop bridge (Phase 4, ADR 0009)
-- `POST /v0/tasks` with `{"agent": "claude_code", "prompt", "project"}`. 503 `mac_offline` when no bridge heartbeat in 60 s; 422 for a folder the bridge didn't list.
-- `GET /v0/tasks/{id}` adds `project`, `step` (latest progress line), `cost_usd`, and `approval {id, tool, title, detail, expires_in_s}` while Claude Code waits for permission.
+- `POST /v0/tasks` with `{"agent": "claude_code", "prompt", "project"}`. 503 `mac_offline` when no bridge heartbeat in 60 s; 422 for a folder the bridge didn't list. Without `project`, the first folder.
+- `GET /v0/tasks/projects` → `{online, projects}`: the folders Claude Code may use on this account's Mac, first = default (scope `agent:ask`, ADR 0027). The phone matches "Claude Code in <folder>, …" against them.
+- `GET /v0/tasks/{id}` adds `project`, `step` (latest progress line), `cost_usd`, and `approval {id, tool, title, detail, expires_in_s}` while Claude Code waits for permission. Unanswered approvals are denied after 300 s (`limits.approval_ttl_s`; 120 s before ADR 0027).
 - `POST /v0/tasks/{id}/approvals/{aid}` `{"decision": "allow" | "deny"}` (scope `agent:ask`). Repeating the same answer is fine; a different answer, or one after expiry, returns 409.
 - Bridge only (scope `bridge:run`): `POST /v0/bridge/heartbeat`, `POST /v0/bridge/claim` (long-poll, 204 when idle), `GET /v0/bridge/tasks/{id}`, `POST /v0/bridge/tasks/{id}/progress`, `POST /v0/bridge/tasks/{id}/approvals`, `GET /v0/bridge/approvals/{aid}` (long-poll), `POST /v0/bridge/tasks/{id}/finish`.
 
@@ -80,7 +81,7 @@ Supported formats: `ogg/opus`, `wav/lpcm` (watch), `m4a/aac` (phone).
   - `PUT /v0/sync/ai-notes {on}` (409 `sync_off` when sync is off)
   - `GET /v0/thoughts/inbox` (notes AI apps added, not yet on the phone)
   - `POST /v0/thoughts/inbox/ack {ids}` (at most 50)
-  - `PUT|DELETE /v0/thoughts/{uuid}`
+  - `PUT|DELETE /v0/thoughts/{uuid}` (`destination`: note, claude, claude_code, mac, notion or reminder, ADR 0026)
   - `POST /v0/mcp/lookup {code}`
   - `POST /v0/mcp/decide {approval_id, allow}`
   - `GET /v0/mcp/apps`

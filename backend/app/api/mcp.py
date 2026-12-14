@@ -81,7 +81,7 @@ class ThoughtIn(BaseModel):
     created_at: dt.datetime
     source: str = Field(default="", max_length=32)
     duration_s: float = Field(default=0, ge=0, le=3600)
-    destination: str = Field(default="note", pattern="^(note|claude|claude_code|mac|notion)$")
+    destination: str = Field(default="note", pattern="^(note|claude|claude_code|mac|notion|reminder)$")
     text: str = Field(default="", max_length=20000)
     original: str = Field(default="", max_length=20000)
     cleaned: Optional[str] = Field(default=None, max_length=20000)

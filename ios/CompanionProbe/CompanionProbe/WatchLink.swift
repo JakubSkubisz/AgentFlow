@@ -71,6 +71,16 @@ final class WatchLink: NSObject, IQDeviceEventDelegate, IQAppMessageDelegate {
         })
     }
 
+    /// ADR 0027: asks the watch to open AgentFlow. Garmin shows a prompt on the watch; one press
+    /// opens the app, which then asks the phone what it missed (an approval or an answer).
+    func openApp(completion: ((String) -> Void)? = nil) {
+        guard let app else { completion?("no watch selected"); return }
+        ciq.openAppRequest(app) { result in
+            DiagLog.write("→watch open app: \(NSStringFromSendMessageResult(result))")
+            completion?(NSStringFromSendMessageResult(result))
+        }
+    }
+
     // MARK: IQDeviceEventDelegate
     func deviceStatusChanged(_ device: IQDevice!, status: IQDeviceStatus) {
         onStatus?("Watch: \(device.friendlyName ?? "?") — \(Self.describe(status))")

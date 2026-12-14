@@ -134,6 +134,20 @@ def test_full_flow_search_and_read(env):
     assert "fix the log in test" in full and "Fixed: 3 files" in full
 
 
+def test_spoken_reminders_sync_and_filter(env):
+    """ADR 0026: a "Remind me …" thought syncs with destination reminder and can be listed by it."""
+    client, app, phone, _ = env
+    sync(client, phone)
+    assert put(client, phone, T1, "Call Sam", destination="reminder", original="Remind me to call Sam at 5",
+               result="Reminder set · today 5:00 PM").json() == {"ok": True}
+    assert put(client, phone, T2, "Buy oat milk", destination="note").json() == {"ok": True}
+    assert put(client, phone, "99999999-2222-3333-4444-555555555555", "x", destination="alarm").status_code == 422
+    _, tok, _, _ = connect(client, app, phone)
+    out = call(client, tok["access_token"], "recent_thoughts", destination="reminder")
+    assert T1 in out and T2 not in out and "reminder" in out
+    assert "must be one of" in call(client, tok["access_token"], "recent_thoughts", destination="alarm")
+
+
 def test_accounts_are_separate(env):
     client, app, phone, mailer = env
     sync(client, phone)

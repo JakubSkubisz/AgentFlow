@@ -11,6 +11,11 @@ let cases: [(String, Thought.Destination?, String?)] = [
   ("Type on my Mac, Dear Sam, thanks for the help.", .mac, "Dear Sam, thanks for the help."),
   ("Send it to my Mac: hello world", .mac, "Hello world"),
   ("Mac, hello there", .mac, "Hello there"),
+  // ADR 0026: reminders
+  ("Remind me to call Sam at 5", .reminder, "Call Sam"),
+  ("Remind me to buy milk", .reminder, "Buy milk"),
+  ("Notion, remind me to call Sam", .notion, "Remind me to call Sam"),
+  ("Ask Claude to remind me what a tempo run is", .claude, "Remind me what a tempo run is"),
   // not commands
   ("Notion is a great app for notes", nil, nil),
   ("Claude said the tests pass", nil, nil),
@@ -27,4 +32,27 @@ for (input, dest, text) in cases {
   let ok = m?.destination == dest && (text == nil || m?.text == text)
   if !ok { fails += 1; print("FAIL:", input, "->", m.map { "\($0.destination) | \($0.text) | \($0.command)" } ?? "nil") }
 }
-print("\(cases.count - fails)/\(cases.count) passed")
+// ADR 0027: "Claude Code in <folder>, …"
+let folders = ["sandbox", "web-app", "AgentFlow"]
+let folderCases: [(String, String?, String?)] = [
+  ("In sandbox, run the tests", "sandbox", "Run the tests"),
+  ("in the sandbox folder to fix the build", "sandbox", "Fix the build"),
+  ("In web app, add a footer", "web-app", "Add a footer"),
+  ("on agent flow: update the readme", "AgentFlow", "Update the readme"),
+  ("In the docs, fix typos", nil, nil),
+  ("Run the tests in sandbox", nil, nil),
+  ("In sandboxes, run it", nil, nil),
+  ("In sandbox.", nil, nil),
+]
+for (input, folder, text) in folderCases {
+  let p = VoiceRoute.project(in: input, names: folders)
+  let ok = p?.project == folder && (text == nil || p?.text == text)
+  if !ok { fails += 1; print("FAIL folder:", input, "->", p.map { "\($0.project) | \($0.text)" } ?? "nil") }
+}
+let spoken = VoiceRoute.parse("Ask Claude Code in sandbox to fix the tests")
+let both = spoken.flatMap { VoiceRoute.project(in: $0.text, names: folders) }
+if spoken?.destination != .claudeCode || both?.project != "sandbox" || both?.text != "Fix the tests" {
+  fails += 1; print("FAIL: Ask Claude Code in sandbox …", spoken as Any, both as Any)
+}
+let total = cases.count + folderCases.count + 1
+print("\(total - fails)/\(total) passed")

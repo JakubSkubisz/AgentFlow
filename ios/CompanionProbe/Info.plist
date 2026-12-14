@@ -43,6 +43,10 @@
 	<string>AgentFlow uses Bluetooth to talk to your Garmin watch.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>AgentFlow uses Bluetooth to talk to your Garmin watch.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>AgentFlow adds a reminder when you say “Remind me…” on your watch.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>AgentFlow adds a reminder when you say “Remind me…” on your watch.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>AgentFlow records your voice when you press push-to-talk on your watch.</string>
 	<key>UIBackgroundModes</key>

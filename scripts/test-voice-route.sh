@@ -7,8 +7,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 {
   echo 'import Foundation'
-  echo 'enum Thought { enum Destination: String { case note, claude, claudeCode, mac, notion } }'
+  echo 'enum Thought { enum Destination: String { case note, claude, claudeCode, mac, notion, reminder } }'
   sed '1,/^import Foundation$/d' ios/CompanionProbe/CompanionProbe/VoiceRoute.swift
+  sed '1,/^import Foundation$/d' ios/CompanionProbe/CompanionProbe/ReminderParse.swift
   cat ios/CompanionProbe/Tests/voice_route_cases.swift
   echo 'exit(fails == 0 ? 0 : 1)'
 } > "$tmp/main.swift"

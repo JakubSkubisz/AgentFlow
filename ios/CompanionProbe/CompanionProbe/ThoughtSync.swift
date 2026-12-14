@@ -223,7 +223,7 @@ final class ThoughtSync: ObservableObject {
     }
 
     private func body(_ t: Thought) -> [String: Any] {
-        let dest = ["note": "note", "claude": "claude", "claudeCode": "claude_code", "mac": "mac", "notion": "notion"]
+        let dest = ["note": "note", "claude": "claude", "claudeCode": "claude_code", "mac": "mac", "notion": "notion", "reminder": "reminder"]
         var b: [String: Any] = [
             "created_at": ISO8601DateFormatter().string(from: t.createdAt),
             "source": String(t.source.prefix(32)), "duration_s": min(max(t.durationSeconds, 0), 3600),

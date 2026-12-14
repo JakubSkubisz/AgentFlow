@@ -143,7 +143,7 @@ final class Webhooks: ObservableObject {
         let iso = ISO8601DateFormatter()
         return ["thought_id": t.id.uuidString, "created_at": iso.string(from: t.createdAt),
                 "source": t.source, "duration_s": t.durationSeconds,
-                "destination": ["note": "note", "claude": "claude", "claudeCode": "claude_code", "mac": "mac", "notion": "notion"][t.destination.rawValue] ?? "note",
+                "destination": ["note": "note", "claude": "claude", "claudeCode": "claude_code", "mac": "mac", "notion": "notion", "reminder": "reminder"][t.destination.rawValue] ?? "note",
                 "text": t.displayText, "original": t.originalTranscript, "cleaned": t.cleanedText]
     }
 

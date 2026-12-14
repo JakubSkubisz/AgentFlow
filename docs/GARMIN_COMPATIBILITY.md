@@ -63,6 +63,22 @@ Encoding of report entries: `container-codec-freq-channel` using API enum values
 |---|---|---|---|
 | — | — | not yet measured | — |
 
+## Other APIs the AgentFlow watch app relies on (SDK 9.3.1 local docs, read 2026-12-13)
+- `Communications.registerForPhoneAppMessages(method)` (API 1.0.0): "If there are messages waiting
+  for the app when this function is called, the callback will immediately be called once for each
+  waiting message." So a closed app gets its old messages when it opens. ADR 0027 ignores messages
+  until Home has shown, and the phone holds task messages while the watch is away.
+- `Communications.transmit(data, options, listener)`: all watch → phone commands, including
+  `ping`, `away` and `seen` (ADR 0027).
+- `Graphics.fitTextToArea(text, font, width, height, truncate)`: "The text to fit into the given
+  area, which may include newlines". Reminders and Claude Code folders put the time or folder on
+  their own line (ADR 0026/0027).
+- Connect IQ Mobile SDK for iOS (`ConnectIQ.h`): `openAppRequest:completion:` "Sends an open app
+  request message request to the device". Used by the phone when the watch has left AgentFlow
+  (ADR 0027). How the FR265 shows it: **to verify on hardware**.
+- Not used: `Background.registerForPhoneAppMessageEvent` / `requestApplicationWake` (background
+  services). The FR265 is listed for them, but walk-away works without a background permission.
+
 ## Known undocumented items (to measure)
 - **START button events on the FR265** (*verified on hardware*, 2026-12-12, ADR 0015). `onKeyPressed` and
   `onSelect` both fire when START goes down. `onKeyReleased` did not reach the app after the press switched

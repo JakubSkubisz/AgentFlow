@@ -42,6 +42,8 @@ final class Coordinator: ObservableObject {
     @Published var lastTranscript = ""
     /// How this user reaches Claude (ADR 0010); nil until chosen in onboarding.
     @Published var claudeAccess: ClaudeAccess? = ClaudeAccess.current
+    /// ADR 0027: Claude Code's folders on the Mac (the first is the default), cached between launches.
+    @Published var macProjects: [String] = UserDefaults.standard.stringArray(forKey: "macProjects") ?? []
 
     func setClaudeAccess(_ a: ClaudeAccess?) {
         ClaudeAccess.current = a
@@ -151,6 +153,7 @@ final class Coordinator: ObservableObject {
 
     /// Call when the app comes to the foreground: the only moment iOS lets us (re)start the mic.
     func appBecameActive() {
+        refreshProjects()
         Webhooks.shared.kick()
         Notion.shared.kick()
         ThoughtSync.shared.kick()
@@ -232,11 +235,18 @@ final class Coordinator: ObservableObject {
     func toggleRecording() { isRecording ? stop() : start() }
 
     private func handleWatch(_ m: [String: Any]) {
-        switch m["cmd"] as? String {
+        let cmd = m["cmd"] as? String
+        if cmd != "away" { watchAway = false }      // any other message: AgentFlow is open on the watch
+        switch cmd {
         case "start": append("watch: start"); start()
         case "stop": append("watch: stop"); stop(fromWatch: true)
         case "cancel": append("watch: cancel"); cancelRecording()
-        case "ping": append("watch: ping"); link.send(["type": "state", "text": "pong", "n": waitingCount])
+        case "ping":
+            append("watch: ping")
+            link.send(["type": "state", "text": "pong", "n": waitingCount])
+            resumeWatch(open: (m["open"] as? Int) == 1)
+        case "away": watchAway = true; append("watch: left AgentFlow (the phone buzzes it when needed)")
+        case "seen": unseen = nil
         case "dest": setDestination(m["d"] as? String)
         case "redo": redoRequested()
         case "askCancel": cancelAsk()
@@ -283,6 +293,7 @@ final class Coordinator: ObservableObject {
         if d == .claudeCode { askAgent(t, agent: "claude_code") }
         if d == .mac { askAgent(t, agent: "dictate") }
         if d == .notion { saveToNotion(t) }
+        if d == .reminder { addReminder(t) }
         if d == .note && Notion.shared.alsoNotes && Notion.shared.ready { Task { _ = await Notion.shared.save(t) } }
     }
 
@@ -307,10 +318,42 @@ final class Coordinator: ObservableObject {
         }
     }
 
+    /// Watch: a spoken "Remind me …", confirmed on Review (ADR 0026). The phone adds it to the
+    /// Reminders app with an alert at the time shown on the watch.
+    func addReminder(_ t: Thought) {
+        Task {
+            let title = t.routedText.flatMap { $0.isEmpty ? nil : $0 } ?? t.displayText
+            let when = ReminderParse.describe(t.reminderDue)
+            switch await Reminders.shared.add(title: title, due: t.reminderDue, notes: "You said: \(t.originalTranscript)") {
+            case .added:
+                t.result = "Reminder set · \(when)"; t.askStateRaw = "answered"; t.askError = nil
+                try? thoughts.save()
+                ThoughtSync.shared.changed(t)
+                append("reminder: added (\(when))")
+                link.send(["type": "answer", "text": ReminderParse.answer(t.reminderDue)])
+            case .notAllowed:
+                let why = "Allow Reminders: open AgentFlow on your iPhone, Setup → Reminders."
+                t.askStateRaw = "failed"; t.askError = why; try? thoughts.save()
+                append("reminder: not allowed")
+                link.send(["type": "askError", "text": why])
+            case .failed(let why):
+                t.askStateRaw = "failed"; t.askError = why; try? thoughts.save()
+                append("reminder: \(why)")
+                link.send(["type": "askError", "text": String(why.prefix(120))])
+            }
+        }
+    }
+
     // MARK: Ask Claude / Claude Code (Phase 3, ADR 0008; Phase 4, ADR 0009)
 
     private var asking: (thought: Thought, taskID: String?)?
     private var askCancelled = false
+    // Walk away (ADR 0027): the watch may leave its Working screen; the task keeps going here.
+    private var watchAway = false                   // the watch said AgentFlow closed there ("away")
+    private var pendingApproval: [String: Any]?     // the approval the watch should show when it's back
+    private var pendingApprovalUntil = Date.distantPast
+    private var running: (agent: String, step: String?, started: Date)?   // for "working" on reopen
+    private var unseen: (text: String, ok: Bool, agent: String, at: Date)? // a result the watch hasn't shown
     private var shownApprovalID: String?
     private var directAsk: Task<Void, Never>?
 
@@ -320,6 +363,7 @@ final class Coordinator: ObservableObject {
     private func askAgent(_ t: Thought, agent: String) {
         let code = agent == "claude_code"
         let name = code ? "Claude Code" : agent == "dictate" ? "Your Mac" : "Claude"
+        let watchName = code ? "Claude Code" : agent == "dictate" ? "Mac" : "Claude"   // Session.askAgent
         let deadline: TimeInterval = code ? 20 * 60 : agent == "dictate" ? 45 : 90
         // The cleaned text when there is one: the user saw it on the watch before choosing Ask
         // (ADR 0011). The original stays in Thoughts.
@@ -339,6 +383,7 @@ final class Coordinator: ObservableObject {
         asking = (t, nil)
         askCancelled = false
         shownApprovalID = nil
+        running = (watchName, nil, Date()); pendingApproval = nil; unseen = nil
         t.askStateRaw = "asking"; t.askError = nil; t.result = nil
         try? thoughts.save()
         if code { Notifier.requestPermissionOnce() }
@@ -347,7 +392,12 @@ final class Coordinator: ObservableObject {
         Task {
             do {
                 var task = try await backend.createTask(agent: agent, prompt: prompt, key: key,
-                                                        recordingID: t.serverRecordingID)
+                                                        recordingID: t.serverRecordingID,
+                                                        project: code ? t.project : nil)
+                if code, let folder = task.project {
+                    running?.step = "Starting in \(folder)"
+                    toWatch(["type": "step", "text": String("Starting in \(folder)".prefix(60))])
+                }
                 asking?.taskID = task.id
                 t.taskID = task.id
                 try? thoughts.save()
@@ -363,16 +413,21 @@ final class Coordinator: ObservableObject {
                     }
                     if let step = task.step, step != lastStep {
                         lastStep = step
-                        link.send(["type": "step", "text": String(step.prefix(60))])
+                        running?.step = step
+                        toWatch(["type": "step", "text": String(step.prefix(60))])
                     }
+                    if task.approval == nil { pendingApproval = nil }     // answered, expired or gone
                     if let a = task.approval, a.id != shownApprovalID {
                         shownApprovalID = a.id
                         append("ask: approval \(a.id.prefix(8)) for \(a.tool)")
                         // The real command or path (≤120 characters; longer ones count as risky on the server).
-                        link.send(["type": "approval", "id": a.id, "text": String((a.title ?? a.tool).prefix(120)),
-                                   "secs": a.expires_in_s ?? 120,
-                                   "risky": a.risky == true ? 1 : 0, "always": a.can_always == true ? 1 : 0])
-                        Notifier.post(title: "\(name) needs your OK", body: a.title ?? a.tool, id: a.id)
+                        let msg: [String: Any] = ["type": "approval", "id": a.id, "text": String((a.title ?? a.tool).prefix(120)),
+                                                  "secs": a.expires_in_s ?? 120,
+                                                  "risky": a.risky == true ? 1 : 0, "always": a.can_always == true ? 1 : 0]
+                        pendingApproval = msg
+                        pendingApprovalUntil = Date().addingTimeInterval(TimeInterval(a.expires_in_s ?? 120))
+                        toWatch(msg)
+                        callWatch(title: "\(name) needs your OK", body: a.title ?? a.tool, id: a.id, notify: true)
                     }
                     try? await Task.sleep(for: .milliseconds(task.status == "queued" ? 700 : 1000))
                     do { task = try await backend.getTask(task.id); misses = 0 }
@@ -391,12 +446,15 @@ final class Coordinator: ObservableObject {
                     try? thoughts.save()
                     answered(t)
                     append("ask \(name): done in \(secs) s\(task.cost_usd.map { String(format: ", $%.3f", $0) } ?? "")")
-                    link.send(["type": "answer", "text": String((task.summary ?? "Done").prefix(120))])
+                    let summary = String((task.summary ?? "Done").prefix(120))
+                    toWatch(["type": "answer", "text": summary])
                     asking = nil
+                    runEnded(agent: watchName, name: name, text: summary, ok: true, id: task.id, notify: code)
                     await backend.ackTask(task.id)
                 case "cancelled":
                     t.askStateRaw = "cancelled"; try? thoughts.save()
                     asking = nil
+                    running = nil; pendingApproval = nil
                     append("ask: cancelled")
                 default:
                     t.costUSD = task.cost_usd
@@ -422,6 +480,7 @@ final class Coordinator: ObservableObject {
         }
         asking = (t, nil)
         askCancelled = false
+        running = ("Claude", nil, Date()); pendingApproval = nil; unseen = nil   // ADR 0027
         t.askStateRaw = "asking"; t.askError = nil; t.result = nil
         try? thoughts.save()
         let started = Date()
@@ -437,8 +496,10 @@ final class Coordinator: ObservableObject {
                 try? thoughts.save()
                 answered(t)
                 append("ask Claude: done in \(String(format: "%.1f", Date().timeIntervalSince(started))) s (your API key)")
-                link.send(["type": "answer", "text": String(a.watch.prefix(120))])
+                let summary = String(a.watch.prefix(120))
+                toWatch(["type": "answer", "text": summary])
                 asking = nil
+                runEnded(agent: "Claude", name: "Claude", text: summary, ok: true, id: t.id.uuidString, notify: false)
             } catch {
                 if askCancelled || Task.isCancelled { return }
                 let text = (error as? DirectClaude.Failure)?.message ?? "Couldn't reach Claude. Check your connection."
@@ -451,9 +512,71 @@ final class Coordinator: ObservableObject {
         t.askStateRaw = "failed"; t.askError = text
         try? thoughts.save()
         Webhooks.shared.agentResult(t, ok: false)
-        if asking?.thought === t { asking = nil }
+        let current = asking?.thought === t        // not "Already asking", which is about another task
+        if current { asking = nil }
         append(log)
-        link.send(["type": "askError", "text": String(text.prefix(120))])
+        toWatch(["type": "askError", "text": String(text.prefix(120))])
+        if current, let r = running {
+            runEnded(agent: r.agent, name: r.agent == "Mac" ? "Your Mac" : r.agent, text: String(text.prefix(120)),
+                     ok: false, id: t.id.uuidString, notify: r.agent == "Claude Code")
+        }
+    }
+
+    /// ADR 0027: task messages go to the watch only while AgentFlow is open there. Garmin keeps
+    /// messages for a closed app and hands them over when it opens, by then out of date; the
+    /// approval or result is sent again, current, when the watch says it's back (resumeWatch).
+    private func toWatch(_ msg: [String: Any]) {
+        if !watchAway { link.send(msg) }
+    }
+
+    /// ADR 0027: a task ended. Keep the result for a watch that wasn't looking (sent again when
+    /// AgentFlow opens, until the watch says it showed it), and buzz the watch if it left:
+    /// always for Claude Code, which runs long; for the others only when the watch is away.
+    private func runEnded(agent: String, name: String, text: String, ok: Bool, id: String, notify: Bool) {
+        running = nil; pendingApproval = nil
+        unseen = (text, ok, agent, Date())
+        callWatch(title: ok ? "\(name) finished" : "\(name) stopped", body: text, id: "done-\(id)",
+                  notify: notify || watchAway)
+    }
+
+    /// ADR 0027: something needs the user. The iPhone notification is mirrored to the watch by
+    /// Garmin Connect; when the watch has left AgentFlow, the phone also asks it to open the app
+    /// (Garmin shows a prompt), so one press gets back to the approval or the answer.
+    private func callWatch(title: String, body: String, id: String, notify: Bool) {
+        if notify { Notifier.post(title: title, body: body, id: id) }
+        if watchAway {
+            link.openApp { [weak self] r in Task { @MainActor in self?.append("asked the watch to open AgentFlow: \(r)") } }
+        }
+    }
+
+    /// ADR 0027: AgentFlow opened on the watch (open) or came back to Home. Show it what needs it:
+    /// a waiting approval first, then the running task (only when it just opened), else a result
+    /// it hasn't shown yet (for up to an hour).
+    private func resumeWatch(open: Bool) {
+        if open { refreshProjects() }
+        let left = Int(pendingApprovalUntil.timeIntervalSinceNow)
+        if var p = pendingApproval, left > 3 {
+            p["secs"] = left
+            link.send(p)
+        } else if open, asking != nil, let r = running {
+            link.send(["type": "working", "agent": r.agent, "text": String((r.step ?? "").prefix(60)),
+                       "secs": Int(Date().timeIntervalSince(r.started))])
+        } else if let u = unseen, Date().timeIntervalSince(u.at) < 3600 {
+            link.send(["type": u.ok ? "answer" : "askError", "text": u.text, "agent": u.agent])
+        } else if open, asking == nil {
+            link.send(["type": "idle"])       // nothing running, nothing missed
+        }
+    }
+
+    /// ADR 0027: the folders Claude Code may use on the Mac, for "Claude Code in <folder>, …".
+    func refreshProjects() {
+        guard isPaired else { return }
+        Task {
+            if let names = try? await backend.macProjects(), !names.isEmpty, names != macProjects {
+                macProjects = names
+                UserDefaults.standard.set(names, forKey: "macProjects")
+            }
+        }
     }
 
     /// Watch pressed Back while waiting: stop waiting and cancel on the server.
@@ -461,6 +584,7 @@ final class Coordinator: ObservableObject {
         guard let a = asking else { return }
         askCancelled = true
         asking = nil
+        running = nil; pendingApproval = nil
         directAsk?.cancel(); directAsk = nil
         a.thought.askStateRaw = "cancelled"
         try? thoughts.save()
@@ -471,6 +595,7 @@ final class Coordinator: ObservableObject {
     /// Watch answered a Claude Code permission prompt. Only a person decides (ADR 0009).
     private func decideApproval(_ m: [String: Any]) {
         guard let taskID = asking?.taskID, let aid = m["id"] as? String else { return }
+        pendingApproval = nil
         // allow: 0 deny, 1 allow once, 2 always allow this exact command in this folder (Phase 5)
         let raw = m["allow"] as? Int ?? ((m["allow"] as? Bool ?? false) ? 1 : 0)
         let decision = raw == 2 ? "always" : raw == 1 ? "allow" : "deny"
@@ -558,8 +683,21 @@ final class Coordinator: ObservableObject {
                 if let t = lastThought, let m = VoiceRoute.parse(t.cleanedText.flatMap { $0.isEmpty ? nil : $0 } ?? t.originalTranscript) {
                     t.routeRaw = m.destination.rawValue
                     t.routedText = m.text
+                    t.reminderDue = m.due
                     try? thoughts.save()
                     msg["text"] = String(m.text.prefix(400))
+                    if m.destination == .reminder {      // ADR 0026: Review shows what it will set
+                        msg["text"] = String(m.text.prefix(300)) + "\n" + ReminderParse.describe(m.due)
+                    }
+                    if m.destination == .claudeCode {    // ADR 0027: "Claude Code in <folder>, …"
+                        let p = VoiceRoute.project(in: m.text, names: macProjects)
+                        t.project = p?.project
+                        if let p { t.routedText = p.text }
+                        try? thoughts.save()
+                        let folder = t.project ?? macProjects.first
+                        msg["text"] = String((p?.text ?? m.text).prefix(300)) + (folder.map { "\nin \($0)" } ?? "")
+                        refreshProjects()
+                    }
                     msg["route"] = VoiceRoute.watchName(m.destination)
                     append("voice route: \(m.destination.label)")
                 }

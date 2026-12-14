@@ -78,6 +78,31 @@ class Gallery {
             s.error = "Phone didn't respond. Open the iPhone app and check Bluetooth.";
             var v = new ErrorView(); _show("error", v, new ErrorDelegate(v));
         } else if (_i == 18) {
+            // ADR 0026: a spoken reminder, as the phone sends it (title, then when).
+            s.state = S_REVIEW; s.transcript = "Call the dentist about moving Friday's cleaning\ntomorrow 10:00 AM";
+            s.route = "Reminder"; s.transcriptCleaned = false;
+            var v = new ReviewView(); _show("review-reminder", v, new ReviewDelegate(v));
+        } else if (_i == 19) {
+            s.state = S_ASKING; s.askAgent = "Reminders"; s.askStep = "On your iPhone"; s.askStartedAt = now - 1200;
+            var v = new AskingView(); _show("asking-reminder", v, new AskingDelegate(v));
+        } else if (_i == 20) {
+            s.state = S_IDLE;
+            _show("answer-reminder", new AnswerView("Set for tomorrow\n10:00 AM", true), new AnswerDelegate());
+        } else if (_i == 21) {
+            // ADR 0027: a task left running, seen from Home; then the Stop confirm.
+            s.state = S_IDLE; s.bgAgent = "Claude Code";
+            var v = new HomeView(); _show("home-working", v, new HomeDelegate(v));
+        } else if (_i == 22) {
+            s.bgAgent = ""; s.state = S_ASKING; s.askAgent = "Claude Code"; s.askStep = "Starting in sandbox";
+            s.askStartedAt = now - 75000;
+            var v = new AskingView(); _show("asking-code", v, new AskingDelegate(v));
+        } else if (_i == 23) {
+            _show("stop-ask", new StopAskView(), new StopAskDelegate());
+        } else if (_i == 24) {
+            s.state = S_REVIEW; s.transcript = "Fix the failing login test and run the whole suite again.\nin sandbox";
+            s.route = "Claude Code"; s.transcriptCleaned = false;
+            var v = new ReviewView(); _show("review-code-folder", v, new ReviewDelegate(v));
+        } else if (_i == 25) {
             System.println("GALLERY " + _i + " settings");
             Nav.settings();
         } else {

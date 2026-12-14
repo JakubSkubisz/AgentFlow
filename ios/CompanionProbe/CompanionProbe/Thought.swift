@@ -25,6 +25,7 @@ final class Thought {
     enum Destination: String, Codable, CaseIterable {
         case note, claude, claudeCode, mac   // mac: typed at the Mac's cursor (Phase 2)
         case notion                          // a page in the user's Notion (ADR 0019)
+        case reminder                        // an iPhone reminder, from "Remind me …" (ADR 0026)
 
         var label: String {
             switch self {
@@ -33,6 +34,7 @@ final class Thought {
             case .claudeCode: return "Claude Code"
             case .mac: return "Mac"
             case .notion: return "Notion"
+            case .reminder: return "Reminder"
             }
         }
     }
@@ -69,6 +71,10 @@ final class Thought {
     /// the command is what gets sent; the transcript itself is never changed.
     var routeRaw: String? = nil
     var routedText: String? = nil
+    /// ADR 0026: when a spoken reminder is due, as shown on the watch's Review. Nil: no time.
+    var reminderDue: Date? = nil
+    /// ADR 0027: the Mac folder said for Claude Code ("Claude Code in sandbox, …"). Nil: the first.
+    var project: String? = nil
     /// ADR 0022: a note an AI app added through the MCP server (its name), e.g. "Claude".
     var addedBy: String? = nil
 

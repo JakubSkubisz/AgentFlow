@@ -5,10 +5,15 @@
 //                   {"cmd" => "redo"}  (Review: Redo, the phone drops the last thought)
 //                   {"cmd" => "askCancel"}  (Back while waiting for Claude)
 //                   {"cmd" => "approve", "id" => String, "allow" => 0 | 1}  (Claude Code prompt)
+//                   {"cmd" => "ping", "open" => 0 | 1}  (Home showing; 1: AgentFlow just opened, ADR 0027)
+//                   {"cmd" => "away"}  (AgentFlow closing: the phone buzzes the watch itself, ADR 0027)
+//                   {"cmd" => "seen"}  (an answer is on screen: the phone stops keeping it, ADR 0027)
 //   phone -> watch: {"type" => "state" | "transcript" | "error", "text" => String}
 //                   transcript also carries "cleaned" => 0 | 1 (Phase 2: text was tidied)
-//                   and "route" => "Claude" | "Claude Code" | "Type on Mac" | "Notion" (ADR 0021, optional)
-//                   {"type" => "answer" | "askError", "text" => String}  (Ask Claude, Phase 3)
+//                   and "route" => "Claude" | "Claude Code" | "Type on Mac" | "Notion" (ADR 0021) | "Reminder" (ADR 0026), optional
+//                   {"type" => "answer" | "askError", "text" => String, "agent" => String (optional)}
+//                   {"type" => "working", "agent" => String, "text" => step, "secs" => Number}  (ADR 0027)
+//                   {"type" => "idle"}  (after ping open: nothing running and nothing missed, ADR 0027)
 //                   {"type" => "step", "text" => String}  (Claude Code progress)
 //                   {"type" => "approval", "id" => String, "text" => String, "secs" => Number,
 //                    "risky" => 0|1, "always" => 0|1}  (Phase 5)
@@ -56,6 +61,22 @@ class PhoneMic {
         Communications.transmit({ "cmd" => "askCancel" }, null, new QuietListener());
     }
 
+    // ADR 0027: Home is showing (open: AgentFlow just started). The phone answers with what the
+    // watch missed: a waiting approval, the task still running, or a result.
+    function ping(open) { _note({ "cmd" => "ping", "open" => open ? 1 : 0 }); }
+
+    // ADR 0027: AgentFlow is closing. From now on the phone buzzes the watch itself.
+    function away() { _note({ "cmd" => "away" }); }
+
+    // ADR 0027: an answer is on screen, so the phone stops keeping it for later.
+    function seen() { _note({ "cmd" => "seen" }); }
+
+    // Simulator-only builds (gallery, tours) never talk to a phone.
+    hidden function _note(msg) {
+        if (BuildConfig.GALLERY || BuildConfig.TOUR || BuildConfig.AD) { return; }
+        Communications.transmit(msg, null, new QuietListener());
+    }
+
     function decide(id, choice, sure) {
         Communications.transmit({ "cmd" => "approve", "id" => id, "allow" => choice, "sure" => sure ? 1 : 0 },
                                 null, new QuietListener());
@@ -86,7 +107,7 @@ class PhoneMic {
             _session.route = r instanceof Lang.String ? r : "";
             _session.onTranscript(text instanceof Lang.String ? text : "");
         } else if ("answer".equals(type)) {
-            _session.onAnswer(text instanceof Lang.String ? text : "Answer ready on your phone");
+            _session.onAnswer(text instanceof Lang.String ? text : "Answer ready on your phone", _str(d["agent"]));
         } else if ("step".equals(type)) {
             if (text instanceof Lang.String) { _session.onStep(text); }
         } else if ("approval".equals(type)) {
@@ -98,12 +119,20 @@ class PhoneMic {
                                     d["risky"] == 1, d["always"] == 1);
             }
         } else if ("askError".equals(type)) {
-            _session.onAskError(text instanceof Lang.String ? text : "Claude couldn't answer.");
+            _session.onAskError(text instanceof Lang.String ? text : "Claude couldn't answer.", _str(d["agent"]));
+        } else if ("idle".equals(type)) {
+            _session.onIdle();
+        } else if ("working".equals(type)) {
+            var secs = d["secs"];
+            _session.onWorking(_str(d["agent"]), text instanceof Lang.String ? text : "",
+                               secs instanceof Lang.Number ? secs : 0);
         } else if ("error".equals(type)) {
             _session.onMicError(text instanceof Lang.String ? text : "Phone error");
         }
     }
 }
+
+function _str(v) { return v instanceof Lang.String ? v : null; }
 
 class QuietListener extends Communications.ConnectionListener {
     function initialize() { ConnectionListener.initialize(); }

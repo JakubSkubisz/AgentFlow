@@ -16,6 +16,10 @@ class HomeView extends WatchUi.View {
 
     function initialize() { View.initialize(); }
 
+    // ADR 0027: each time Home shows, the phone says what the watch missed (an approval, a
+    // result, or, right after AgentFlow opens, a task still running).
+    function onShow() { Nav.session.onHome(); }
+
     function onUpdate(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
@@ -25,7 +29,10 @@ class HomeView extends WatchUi.View {
         setY = h * Theme.HINT_Y / 100;
         Theme.clear(dc);
         var n = Nav.session.waiting;
-        if (n > 0) {
+        var bg = Nav.session.bgAgent;
+        if (bg.length() > 0) {
+            Theme.title(dc, bg + " working", Theme.CORAL);          // ADR 0027: left running
+        } else if (n > 0) {
             Theme.title(dc, n + " waiting to send", Theme.AMBER);   // replaces the name while it matters
         } else {
             Theme.title(dc, "AgentFlow", Theme.MUTED);
@@ -34,7 +41,9 @@ class HomeView extends WatchUi.View {
         dc.fillCircle(cx, cy, btnR);
         Theme.mic(dc, cx, cy, btnR, Theme.FG);
         var err = Nav.session.mic.readyError();
-        if (err == null) {
+        if (err == null && bg.length() > 0) {
+            Theme.text(dc, cx, h * 74 / 100, Gfx.FONT_XTINY, "Down: see progress", Theme.MUTED);
+        } else if (err == null) {
             Theme.text(dc, cx, h * 74 / 100, Gfx.FONT_XTINY, Nav.session.micName() + " mic ready", Theme.GREEN_TEXT);
         } else {
             Theme.text(dc, cx, h * 74 / 100, Gfx.FONT_XTINY, "Phone not connected", Theme.RED);
@@ -49,6 +58,12 @@ class HomeDelegate extends WatchUi.BehaviorDelegate {
 
     function onSelect() { Nav.session.start(); return true; }
     function onMenu() { Nav.settings(); return true; }
+    // ADR 0027: DOWN shows the task left running (a swipe up on touch watches too).
+    function onNextPage() {
+        if (Nav.session.bgAgent.length() == 0) { return false; }
+        Nav.session.resumeAsk();
+        return true;
+    }
 
     function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean {
         var p = evt.getCoordinates();
@@ -206,7 +221,8 @@ class ReviewView extends WatchUi.View {
         redoX = cx + btnW + gap;
         Theme.clear(dc);
         var routed = Nav.session.route.length() > 0;
-        var label = routed ? ("Type on Mac".equals(Nav.session.route) ? "To your Mac" : "To " + Nav.session.route)
+        var reminder = "Reminder".equals(Nav.session.route);       // ADR 0026: "Remind me …"
+        var label = routed ? ("Type on Mac".equals(Nav.session.route) ? "To your Mac" : reminder ? "Reminder" : "To " + Nav.session.route)
                            : (Nav.session.transcriptCleaned ? "Cleaned up" : "You said");
         if (Nav.session.isShort()) {
             Theme.title(dc, label + " · short", Theme.AMBER);
@@ -216,14 +232,14 @@ class ReviewView extends WatchUi.View {
         Theme.wrapped(dc, cx, h * 41 / 100, w * 80 / 100, h * 36 / 100, Gfx.FONT_TINY, Nav.session.transcript, Theme.FG);
         if (routed) {
             // ADR 0021: the spoken destination is the default; Save and the other agents stay one step away.
-            Theme.pill(dc, saveX, btnY, btnW, Theme.BTN_H, Theme.PURPLE, "Send", Theme.FG);
+            Theme.pill(dc, saveX, btnY, btnW, Theme.BTN_H, Theme.PURPLE, reminder ? "Set" : "Send", Theme.FG);
             Theme.pill(dc, askX, btnY, btnW, Theme.BTN_H, Theme.GREEN, "Save", 0xEAF3DE);
         } else {
             Theme.pill(dc, saveX, btnY, btnW, Theme.BTN_H, Theme.GREEN, "Save", 0xEAF3DE);
             Theme.pill(dc, askX, btnY, btnW, Theme.BTN_H, Theme.PURPLE, "Ask", Theme.FG);
         }
         Theme.pill(dc, redoX, btnY, btnW, Theme.BTN_H, Theme.SURFACE, "Redo", Theme.FG);
-        Theme.hint(dc, routed ? "Start: send · Up: other" : "Up: ask · Down: redo");
+        Theme.hint(dc, reminder ? "Start: set · Up: other" : routed ? "Start: send · Up: other" : "Up: ask · Down: redo");
     }
 }
 
