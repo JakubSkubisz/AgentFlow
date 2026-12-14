@@ -1,377 +1,364 @@
-# HANDOFF — AgentFlow (for the next session)
+# HANDOFF: AgentFlow
 
-Read this file and `CLAUDE.md` first. `CLAUDE.md` has the standing rules; this file has the
-current state and the next tasks. Last updated: 2026-12-13, night (digest, reminders, walk-away
-built). **Section 0000 is the newest state; read it first.**
+Last updated: **2026-12-13, 22:09 CST**. Read this with `CLAUDE.md`, which has the standing rules.
+This file has the current state, what is waiting on the user, how to run everything, and what to
+do next. The history is in git (`git log`) and in the ADRs (`docs/adr/0001`–`0027`).
 
-- Repo: https://github.com/JakubSkubisz/AgentFlow (private), branch `main`
+- Repo: https://github.com/JakubSkubisz/AgentFlow (private), branch `main`. The user is fine with
+  commits and pushes to `main`; no PRs unless asked.
 - Local path: `/Users/skubi/AgentFlow`
+- Hardware: **Forerunner 265** (no microphone: the iPhone records) and an **iPhone 15 Pro Max**
+  (UDID `00008130-000974C414F8001C`), plus this Mac.
+- The user isn't a developer. Give short, numbered, physical steps (which button, which file).
+
+AgentFlow turns a Garmin watch into a voice remote for AI. You press START on the watch and speak;
+the iPhone records and transcribes. You check the text on the watch, then save it as a thought or
+send it to Claude, Claude Code on the Mac, Notion, Type on Mac, or iPhone Reminders. Everything
+below was built between 2026-12-10 and 12-13.
 
 ---
 
-## 0000. Newest: digest, reminders, walk-away (2026-12-13, night)
+## 1. Waiting on the user (start here)
 
-The user picked three features from the "what else" list. All three are built. None is tested on
-hardware yet.
+1. **WA-2 re-test (walk away, approval while AgentFlow is closed).** Do it in the daytime with the
+   phone **locked**:
+   - say "Ask Claude Code to delete hello.txt", START, then BACK twice;
+   - wait up to a minute;
+   - did the watch buzz ("Claude Code needs your OK")?
+   - did Garmin's "open AgentFlow?" prompt appear (possibly ~30 s later)?
+   Afterwards pull the phone log (§4) and look for `asked the watch to open AgentFlow (try 1|2)`.
+   On 2026-12-13 at 22:02 both failed (see §3). The phone now retries the open request once after
+   30 s.
+2. **Still to test on hardware:**
+   - WA-4: START on Working → "Stop it?" → START stops the task; BACK keeps it going. Use a task
+     that takes a while, for example "write a 500-word story into story.txt".
+   - RM-3: Reminders not allowed → the watch says how to fix it, and the phone's thought offers
+     "Add to Reminders".
+3. **Tonight's evening digest:** check it ran at 21:01 on 12-14 (§4 "Evening digest"). Risk: it may
+   get 401 again (see §3).
+4. **The iPhone app stops opening Dec 17, ~11 PM CST.** It uses a free 7-day signing profile, and
+   reinstalling before then does not extend it. Afterwards: rebuild and reinstall (§5), or get the
+   $99 Apple Developer account.
+5. **Armed-mic endurance (owed since 12-11):**
+   - 30–60 min with the phone locked: battery before and after, then a watch recording;
+   - a phone call, then a watch recording;
+   - music playing while recording.
+6. **Track A (Phase 0 still owed):** buy a Forerunner 570 (recommended) or 970 to test recording
+   on the watch's own mic. Blocked until then.
+
+## 2. What exists and how verified
+
+Labels: **hw** = verified on hardware, **sim** = simulator only, **mock** = unit test. The evidence
+is in `docs/TECHNICAL_VALIDATION.md` (IDs in brackets).
 
 | Feature | ADR | State |
 |---|---|---|
-| **Evening digest:** a Claude app scheduled task at 9:01 PM puts the day's thoughts into Tasks / Ideas / Questions and adds one note "Evening digest · …" via MCP | 0025, docs/EVENING_DIGEST.md | Task `agentflow-evening-digest`. The first run (21:01) failed: Claude Code's sign-in had expired and it never refreshed (401). The user signed in again, and DG-1 passed (3 tasks). Two runs a minute apart saved the same digest twice; one copy was deleted, and the prompt now skips a repeat run on the same day. If it fails again with 401: `/mcp` → agentflow → Reconnect. |
-| **Reminders:** "Remind me to call Sam at 5" → Review shows "Reminder / Call Sam / today 5:00 PM" → START sets an iPhone reminder (EventKit), whose alert mirrors to the watch | 0026 | Phrase tests 54/54 (`scripts/test-reminder-parse.sh`). Gallery OK on fr265/fr265s. Server accepts `reminder`. |
-| **Walk away:** BACK on Working leaves (task keeps running); START → "Stop it?"; Home shows "Claude Code working", DOWN shows it; the phone re-shows a waiting approval / missed answer when AgentFlow opens, and calls `openAppRequest` + iPhone notification when the watch is away; approvals last 300 s; "Claude Code in <folder>, …" picks the Mac folder | 0027 | Voice tests 33/33, backend 112, builds clean. All 25 gallery screens checked on fr265/fr265s (**simulator only**). The Working screen's one-line hint was clipped by the round edge, so the timer moved next to the name ("Claude Code · 1:15") and the hints became two lines ("Back: leave" / "Start: stop"). Gallery builds no longer transmit (a macOS pop-up stalled an earlier gallery run; the user closed it). |
+| Watch START → iPhone mic → transcription → text on the watch (Track B) | 0001, 0003 | hw (B0–B2, P1-1..4) |
+| Watch app UI: Home, Recording, Review (Send / Save / Redo), errors, settings, pairing | 0002, 0023 | hw on FR265; FR265S/FR970/FR570 sim |
+| Armed mic: the phone records with the screen locked; 0.5 s of pre-roll | 0003 | hw (AM-1) |
+| Thoughts library on the phone, offline queue, server forgets transcripts after ack | 0004, 0006, 0007 | hw (OQ-1, PRIV-1) |
+| Cleanup (kept apart from the original), word list, Type on Mac | 0011 | hw (P2-1, P2-2) |
+| Transcription `gpt-transcribe` on the developer's OpenAI key; daily cap 30 min | 0013, 0014 | hw |
+| Ask Claude on the user's own Claude: plan via the Mac (ASK-2 ✅), own API key (ASK-3 **pending**) | 0008, 0010 | hw / pending |
+| Claude Code from the watch via the Mac helper; approvals on the watch, showing the full command | 0009, 0012, 0024 | hw (CC-1, P5-1..3) |
+| Accounts (email code, mock mailer), devices, token rotation, risky commands, Always allow | 0012 | hw |
+| Mac menu-bar app `AgentFlow.app` (runs the helper, login item); MH-2 panel test **pending** | 0016, 0017 | hw (MH-1) |
+| Phone webhooks (signed, queued) | 0018 | hw, but only to the dev test receiver |
+| Notion pages from the phone | 0019 | hw (NO-1) |
+| MCP server for AI apps; Sync Thoughts (opt-in); phone-approved sign-in with a 6-digit code | 0020 | hw (MC-1 claude.ai, MC-2 Claude Code) |
+| Voice routing ("Notion, …", "Ask Claude Code to …"); Review confirms first | 0021 | hw (VR-1); 33/33 mock |
+| AI apps add notes (opt-in) and search by meaning | 0022 | hw (AN-1, NS-1) |
+| Answers to Notion | 0022 | built, **off; the user doesn't want it now** |
+| Review fixes F1–F7, one-press Redo with a safety net | 0024 | hw (RT-1..4) |
+| **Evening digest:** scheduled Claude task at 21:01 → one "Evening digest · …" note (Tasks / Ideas / Questions) | 0025 | real run (DG-1), repeat-run rule ✅ |
+| **Reminders:** "Remind me to … at 5" → Review shows when → START → iPhone reminder, alert buzzes the watch | 0026 | hw (RM-1, RM-2); 54/54 mock; RM-3 pending |
+| **Walk away:** BACK leaves a task running; Home "Claude Code working" (DOWN shows it); START → "Stop it?"; phone re-shows a waiting approval or a missed answer when AgentFlow opens; approvals last 300 s; "Claude Code in <folder>, …" | 0027 | hw (WA-1, WA-3); **WA-2 partial**; WA-4 pending; screens sim (WA-S) |
+| Native watch-mic capture (Track A) | 0001, 0003 | ⏳ needs FR570/970 |
 
-Hardware (2026-12-13, ~22:00): RM-1, RM-2, WA-1 and WA-3 **PASS**. WA-2 is **partial**. With AgentFlow closed, Garmin's open-app prompt was refused (`Failure_PromptNotDisplayed`), and the iPhone notification didn't reach the watch at 22:02 (bedtime quiet mode or an unlocked phone are suspected). Reopening AgentFlow showed the approval correctly. The phone now retries the open request once after 30 s. Re-test in the daytime with the phone locked. WA-4 (Stop) and RM-3 (Reminders not allowed) are still to test.
+## 3. Open issues and risks
 
-## 00. Whole-system review (2026-12-12, late)
+- **Garmin's open-app prompt is refused on the FR265.** `openAppRequest` returned
+  `Failure_PromptNotDisplayed` both times, about 3 s after AgentFlow closed (hardware, 12-13).
+  The SDK only says the watch "chose not to display a message prompt". A retry after 30 s was added
+  but is not tested yet. If WA-2 still fails, consider a Connect IQ background service
+  (`Background.registerForPhoneAppMessageEvent` + `Background.requestApplicationWake`, both
+  documented, FR265 listed, not used yet). That needs research and an ADR.
+- **The iPhone notification didn't reach the watch at 22:02.** The reminder alert at 21:59 did.
+  Suspects: the watch's bedtime quiet mode from 22:00, or the phone being unlocked in hand. That
+  is the point of the daytime re-test.
+- **Claude Code's AgentFlow sign-in.** Access tokens last 1 h and refresh tokens 30 days
+  (`backend/app/oauth.py`). On 12-12 Claude Code didn't refresh: it got 401 and stopped, so the
+  12-13 21:01 digest failed. The user signed in again at ~21:30 (`/mcp` → agentflow → Reconnect,
+  6-digit code approved on the phone). If tomorrow's digest fails with 401 again, check the server
+  log for `POST /token` (refresh) calls from Claude Code.
+- **The server runs only while the session that started it is alive** (a background task). When
+  it's down, the watch, phone, digest and AI apps all fail. A launchd job would fix this; not done.
+- **Lost on a restart:**
+  - server memory: pending MCP sign-in approvals, auth codes, Notion connect flows;
+  - phone memory: walk-away state (a waiting approval, a missed answer). The server keeps the
+    approval itself, and the phone's poll picks it up again.
+- **Before anyone else uses it:**
+  - encrypt synced thoughts at rest (they're plain in SQLite);
+  - a privacy notice (audio and synced text go to OpenAI);
+  - host the server somewhere other than this Mac;
+  - a Resend domain plus `AGENTFLOW_EMAIL_PEPPER` (email codes are mock);
+  - the $99 Apple account.
+- **Simulator gallery builds no longer transmit** (ping/away/seen are skipped in GALLERY, TOUR and
+  AD builds). A macOS pop-up appeared during a gallery run that still sent them; the user closed it.
 
-**2026-12-13: Fix-first F1–F7 done in code** (status at the end of the table in docs/REVIEW-2026-12-12.md;
-ADR 0024). Backend 110 passed, bridge 29 passed. Watch builds fr265/fr265s/fr970/fr570 clean, and the
-gallery layout was checked. Hardware re-test the same evening: PASS (TECHNICAL_VALIDATION RT-1 to RT-4). Redo then became one press with a safety net on the phone, also PASS on hardware: after DOWN,
-then BACK while it records again, the first thought stays in Thoughts. Fix-first F1–F7 are done
-and verified. F8, the free signing, remains: the phone app stops opening Dec 17 ~11 PM CST.
-Five reviewers walked real scenarios through watch, phone, Mac, backend and product:
-**docs/REVIEW-2026-12-12.md**. Start with its "Fix first" table (F1–F8, all re-checked in code),
-then the workflow list. Nothing was changed by the review itself.
+## 4. Running it
 
-## 000. Business model (user's direction, 2026-12-12 — not built yet, needs an ADR)
-- **Garmin app: free.** The only paid part is a subscription in the **iPhone app** (Apple in-app purchase).
-- **Pricing:** $39/year (auto-renewing, 7-day free trial), no monthly plan. **$80 "Founder Lifetime"**
-  (one-time non-consumable purchase) for the first ~500 buyers / the beta, then raise lifetime to ~$99–129.
-- Same fair-use limit (daily recording cap, ADR 0014) for annual and lifetime.
-- Suggested split (to confirm): free = watch capture + Thoughts library + ~10 recordings/day + Ask Claude
-  (user's own Claude); paid = unlimited recordings, Claude Code with watch approvals, Notion / webhooks /
-  Type on Mac, AI apps searching and adding thoughts (MCP).
-- Economics checked: ~$0.0015/recording transcription → heavy user (20/day) ≈ $11/yr; Apple keeps 15%
-  (Small Business Program) → ~$33/yr net per annual user, ~$68 once per lifetime buyer.
-- Before selling: the "Fix first" list in docs/REVIEW-2026-12-12.md (F1–F7 done and verified
-  2026-12-13), the Apple review test of the always-armed background mic (biggest go/no-go risk),
-  the server off the Mac, and a privacy notice.
-- **Apple review test: on hold, user's decision 2026-12-13, until they're ready to sell.** It isn't
-  needed for their own use: developer builds aren't reviewed. Keep "Arm mic for the watch" on, since
-  every watch without a mic (FR265) records through it while the phone is locked. Without it, the
-  phone app must be open on screen. Until the $99 account exists, re-sign the free build weekly:
-  the current one stops opening Dec 17, ~11 PM CST.
-- Apple Watch: not now. Anthropic shipped a free official Claude Apple Watch app on 2026-12-01; only
-  Claude Code control + capture-to-memory would be worth adding later (would change the "Garmin only" rule in CLAUDE.md).
-
-## 0. Latest: integrations finished (2026-12-12, evening)
-
-The integrations plan the user chose is **done**: phone webhooks → Notion → MCP server → voice
-routing. Granola was **dropped** by the user. Each piece has an ADR and a row in
-`docs/TECHNICAL_VALIDATION.md`.
-
-| Piece | ADR | Result |
-|---|---|---|
-| Phone webhooks (Standard Webhooks, signed, queued on the phone) | 0018 | WH-1 ✅ hardware; only the dev test receiver so far |
-| Notion (OAuth through the server, pages from the phone, "Also save notes") | 0019 | NO-1 ✅ hardware |
-| MCP server at `<public URL>/mcp`, opt-in Sync Thoughts, phone-approved OAuth (6-digit code) | 0020 | MC-1 ✅ claude.ai, MC-2 ✅ Claude Code 2.1.346 |
-| Voice routing ("Notion, …", "Ask Claude Code to …"); Review confirms before sending | 0021 | VR-1 ✅ hardware |
-| AI apps add notes (MCP `add_thought`, opt-in, 50/day) | 0022 | AN-1 ✅ claude.ai + phone |
-| Search by meaning (OpenAI `text-embedding-3-small`, 512 dims, labelled strong/possible) | 0022 | NS-1 ✅ claude.ai, after one fix |
-| Answers to Notion (switch, off by default) | 0022 | built, **untested: the user doesn't want it for now**. Leave it off; don't push it |
-| Watch cleanup: one-at-a-time "Send to" picker, full approval command, shared layout; Preview screens removed | 0023 | WL-1 ✅ FR265 (user); FR265S simulator only |
-
-**Running state:**
-- **Backend:** started as
+**Server** (FastAPI on 127.0.0.1:8000, public through Tailscale Funnel):
+```bash
+cd /Users/skubi/AgentFlow && AGENTFLOW_DEV_WEBHOOK_INBOX=1 scripts/run-backend.sh
+```
+- Start it as a background task. It has no auto-reload, so **restart it after any server change**.
+- The dev flag only enables the webhook test receiver.
+- Check it:
   ```bash
-  AGENTFLOW_DEV_WEBHOOK_INBOX=1 scripts/run-backend.sh
+  curl -s https://skubis-macbook-pro.tailc338d3.ts.net/healthz
   ```
-  - The dev flag only enables the webhook test receiver at `/v0/dev/webhook-test`.
-  - `backend/.env` holds `AGENTFLOW_PUBLIC_URL=https://skubis-macbook-pro.tailc338d3.ts.net`; the MCP server only exists when it's set.
-  - It also holds `OPENAI_API_KEY` and `NOTION_CLIENT_ID` / `NOTION_CLIENT_SECRET`. **Never print or stage them.**
-  - Embeddings default to `openai`. Set `AGENTFLOW_EMBEDDINGS=off` for word-only search.
-- **Installed:** the iPhone app and watch app were installed 2026-12-12. The free-team phone build expires **Dec 17, ~11 PM CST** (profile ExpirationDate 2026-12-18T05:00:36Z, read from the installed build on 2026-12-13). Reinstalling before then does NOT extend it: Xcode reuses the same 7-day profile until it runs out. Rebuild and reinstall after it expires, or use the $99 account.
-- **Connected AI apps** (iPhone → Setup → Integrations → AI apps): claude.ai, reconnected once, so an older "Claude" entry may still be listed and can be removed; and Claude Code, from a test folder whose registration was removed.
-- **Sync Thoughts and Let AI apps add notes:** both **on** for the user's account.
-
-**Important things to know:**
-- **claude.ai caches the tool list.** After adding or renaming an MCP tool, the user must disconnect and reconnect the connector (Settings → Connectors → AgentFlow). Changing a tool's behaviour or results doesn't need that.
-- **In-memory state:** pending MCP approvals, auth codes and Notion connect flows live in memory. A server restart drops any connection in progress; tokens and clients are in the DB and survive.
-- **Privacy, owed before anyone else uses the server:**
-  - Synced thoughts and their meaning vectors sit **unencrypted** in SQLite, so they need encryption at rest.
-  - A **privacy notice** is needed: audio goes to OpenAI for transcription, and synced text goes to OpenAI for search.
-- **Personal data:** the user's transcripts are private. When debugging, count rows and compare scores, never print thought text (as done for NS-1).
-- **Watch layout check:** `scripts/watch-gallery.sh <out dir> [devices]` screenshots every screen in the simulator (`Gallery.mc`, `AGENTFLOW_GALLERY=1`). `swift scripts/watch-gallery/sheet.swift <dir> <out.png>` makes a contact sheet. Run it after any watch UI change. Never sideload a gallery or tour build.
-- **Voice routing phrases:** run the test with
+- If the public address fails: make sure Tailscale is connected (menu bar), then run:
   ```bash
-  scripts/test-voice-route.sh
+  scripts/tunnel.sh funnel
   ```
-  It covers 20 phrases. Add a case there whenever the matcher changes.
-- **Using AgentFlow from Claude Code in any project:**
-  ```bash
-  claude mcp add --transport http --scope user agentflow https://skubis-macbook-pro.tailc338d3.ts.net/mcp
-  ```
-  Then approve it on the phone.
+  The Tailscale CLI is `/Applications/Tailscale.app/Contents/MacOS/Tailscale`.
+- `backend/.env` (gitignored) holds `OPENAI_API_KEY`, `NOTION_CLIENT_ID`/`SECRET` and
+  `AGENTFLOW_PUBLIC_URL`. **Never print or stage it.** After every commit,
+  `git status --short | grep -c '\.env'` must be 0.
+- Database: `backend/data/agentflow.db`. Read it with `sqlite3 -readonly`. **Never print thought
+  text**: count rows, compare, or check `like` patterns only.
 
-**What we can continue with:** the user picks; this order is only a suggestion.
-1. **Slack webhook for real**, about 15 min: create a Slack incoming webhook and paste it into AgentFlow → Webhook. Notes and answers then land in a channel. Webhooks have only reached the dev receiver so far.
-2. **Encrypt synced thoughts** at rest, plus a short privacy notice. Needed before any other user.
-3. **Codex with the MCP server.** Same steps as MC-2. ChatGPT needs a Business/Enterprise plan for custom connectors.
-4. **Going public:**
-   - hosting instead of the Mac;
-   - a Resend domain and `AGENTFLOW_EMAIL_PEPPER` (email codes are mock until then);
-   - the Apple Developer ID ($99/yr) for the iPhone app and the Mac app.
-5. **Track A:** buy an FR570 or FR970 to test recording on the watch itself. This is still owed for Phase 0.
-6. **Still pending from earlier:**
-   - ASK-3: Ask Claude with the user's own API key;
-   - MH-2: the Mac menu-bar app panel;
-   - armed-mode endurance tests (battery while locked, phone call, music);
-   - Claude Code refusing cleanly when the Mac is offline.
-7. **On hold, per the user:** Phase 6 (store and TestFlight), the Apple review test of the armed mic
-   (2026-12-13, until ready to sell), the Live Activity, and answers to Notion.
+**Mac helper:** the menu-bar app `/Applications/AgentFlow.app` (a login item) runs the bridge that
+drives the user's own `claude` CLI. Never run `scripts/run-bridge.sh` alongside it.
+- Config: `~/.agentflow/bridge.toml`, with one folder, `sandbox` = `~/AgentFlow-Sandbox`
+  (`task_timeout_s` 900, $1 cap per task).
+- Permission mode is acceptEdits: new files in the folder don't ask. `rm`/`mv`/`cp`/`sed` and
+  other shell commands do ask, and the approval goes to the watch.
+- The server log shows `bridge/heartbeat` lines while it's connected.
 
-## 1. Where things stand
-
-| Area | State |
-|---|---|
-| Phase 0, Track B (FR265 button + iPhone mic) | ✅ verified on hardware |
-| Phase 0, Track A (native capture on the watch) | ⏳ blocked: needs a Forerunner 570 (recommended) or 970 |
-| Phase 1, watch app UI | ✅ all acceptance criteria met 2026-12-11, under a **user-approved exception** (docs/adr/0002-phase1-exception.md) |
-
-The full evidence is in `docs/TECHNICAL_VALIDATION.md`: rows T1–T2, B0–B2, S1 and P1-1 to P1-4.
-
-**Hardware results:**
-- **FR265 uploads (T1, T2):**
-  - Raw ByteArray bodies fail on-watch with `-200`, so this device must send base64 inside JSON.
-  - Base64 works up to 16 KB per request, at about 9 KB/s.
-  - 32 KB fails with `-102` (Bluetooth request too large).
-- **Track B (B0–B2):** watch START → iPhone records → HTTPS → OpenAI transcription → text back on the watch.
-  - 9 of 10 scripted phrases correct, word error rate 2.5%.
-  - About 0.9 s of server time per recording.
-  - The one miss was a clipped first word.
-- **Security (S1):** 20/20 checks pass against the live tunnel. Rerun with `python3 -I scripts/security-check.py <https-url>`.
-- **New AgentFlow watch app (P1-1):** the full voice loop works through the new screens on the FR265 (2 runs). The user confirmed:
-  - the buzz, the Listening screen, and Review with Send/Redo;
-  - the preview screens;
-  - Allow needing two presses.
-
-- **Phase 1 closed (P1-2 to P1-4, 2026-12-11):**
-  - 10/10 runs without a crash, 8/8 scripted phrases word for word.
-  - First word kept ("Send a message to Sam…"), so B2 #6 is fixed.
-  - Error screens verified on hardware: app closed, Bluetooth off, server down, 30 s timeout, link lost mid-recording.
-  - Full flow works by touch alone and by buttons alone.
-  - FR265S and FR970 screen sizes checked in the simulator only.
-- **Not yet on the user's watch:** the shrink-to-fit error text fix. The phone app's plain-language errors are installed, but the new wording hasn't been seen on the watch.
-
-- **Built and verified on hardware 2026-12-11/12** (TECHNICAL_VALIDATION AM-1, S2, H-1, TL-1):
-  - **Armed mode:** the iPhone mic runs in the background, so the watch works with the phone locked or another app open.
-    - On by default; the app arms itself whenever it opens.
-    - 0.5 s of pre-roll, kept only in memory.
-  - **Stable URL:** https://skubis-macbook-pro.tailc338d3.ts.net via Tailscale Funnel (ADR 0005). Security checks 20/20 on it.
-  - **Buzz patterns:** `Haptics.mc`, plus Settings → Test buzzes.
-  - **Thoughts library:** the iPhone app's "Thoughts" tab. On-phone only, no backend sync yet.
-
-## 2. What the user wants next
-
-Still owed by the user (armed mode endurance, ROADMAP ADR 0003 list):
-- 30–60 min locked: battery % before/after, then a watch recording.
-- A phone call, then a watch recording, then reopen the app (should re-arm).
-- Music playing while recording (optional).
-
-Done 2026-12-12 (verified on hardware):
-- Offline queue (ADR 0006, OQ-1).
-- Save · Ask · Redo on the watch.
-- Latency cut to 2.3–3.8 s (LAT-1).
-- Persistent diagnostics log on the phone. Pull it over USB:
+**Phone:** every install closes the app, so the user opens AgentFlow on the iPhone once afterwards
+(it re-arms the mic and reconnects to the watch).
+- Pull its diagnostics log over USB:
   ```bash
   xcrun devicectl device copy from --device 00008130-000974C414F8001C --domain-type appDataContainer --domain-identifier dev.agentflow.companionprobe --source "Library/Application Support/diagnostics.log" --destination /tmp/diag.log
   ```
-- Every phone-app install closes the app. Tell the user to reopen it so the mic re-arms.
 
-**Privacy, decided 2026-12-12 (ADR 0007, verified PRIV-1):**
-- No backend sync of Thoughts. Thoughts stay on the phone.
-- The server erases each transcript once the phone acknowledges it (`POST /v0/recordings/{id}/ack`), or after 24 h at most.
-- SQLite runs with `secure_delete` on.
-- All earlier transcripts were erased.
-- Sync, if ever added: opt-in, ideally end-to-end encrypted.
-- **Still owed before others use the app:** a privacy notice saying the audio goes to OpenAI for transcription.
+**Evening digest** (ADR 0025, `docs/EVENING_DIGEST.md`):
+- A Claude app scheduled task, `agentflow-evening-digest`, cron `0 21 * * *`. Its prompt is in
+  `~/.claude/scheduled-tasks/agentflow-evening-digest/SKILL.md`.
+- It needs the Mac awake, the Claude app open, the server running, Sync Thoughts on, and "Let AI
+  apps add notes" on (both are on).
+- Check runs with the scheduled-tasks tools (`list_task_runs`).
+- On 401: `/mcp` → **agentflow** (the "User" entry, not the "Custom connector") → Reconnect →
+  approve the code on the phone under Setup → AI apps (MCP).
+- Change the prompt only when the user asks. Keep the copy in `docs/EVENING_DIGEST.md` in step.
 
-**Phase 3, Ask Claude: built and verified on hardware 2026-12-12 (ADR 0008, ASK-1).** The server is signed in to Claude with `ant auth login` (Console, "skubi's Individual Org"); the sign-in renews itself but runs out after some weeks: `ant auth status`, then `ant auth login` again.
-- Server: `backend/app/agents/` (adapter, `ClaudeAgent` with `claude-opus-5-5` at effort low, `MockAgent`, task runner) and `backend/app/api/tasks.py`. Scope `agent:ask`, already granted to the iPhone.
-- Phone: `askClaude` in `Coordinator.swift` (create task, poll ≤90 s, store answer in `result`, ack). Thoughts shows "Claude's answer".
-- Watch: `AskViews.mc` ("Thinking" screen, answer screen). Claude Code is still a preview.
-- The user's claude.ai Pro/Max chat subscription can't serve API calls from our server. Claude Code tasks (Phase 4) use the user's own Claude Code sign-in instead.
+**Admin** (`scripts/agentflow-admin.sh`):
+- `devices`
+- `revoke <id>`
+- `pair-confirm <code>`
+- `tasks` (status and timing, never text)
+- `recordings`
+- `reports`
+- `purge-stale`
+- `bridge-token`
 
-**Phase 4, Claude Code from the watch: built and verified on hardware 2026-12-12 (ADR 0009, CC-1).**
-- Direction (user, 2026-12-12): every user brings their own Claude (Pro/Max plan or API key); the developer pays no model costs.
-- Bridge (`bridge/`, `scripts/run-bridge.sh`) runs on the Mac and drives the user's own `claude` CLI (`claude -p`, `--restricted`, acceptEdits). Permission prompts reach the watch through the PermissionRequest hook (`bridge/agentflow_bridge/hook.py`). Never automate approvals.
-- Config `~/.agentflow/bridge.toml` (folder `sandbox` = `~/AgentFlow-Sandbox`, $1 cap); token `~/.agentflow/bridge-token` (0600), made with `agentflow-admin.sh bridge-token`.
-- Needs Claude Code installed and signed in on the Mac (`curl -fsSL https://claude.ai/install.sh | bash`, then `claude` once). The bridge log says at startup whether it's signed in.
-- Phone: `askAgent` in `Coordinator.swift` (Claude and Claude Code, approvals forwarded, notification). Watch: Working screen with live step, `AskApprovalView` (press twice to Allow, Back denies).
-- Phone app reinstalled 2026-12-12 (free-team profile expires Dec 17, ~11 PM CST; see above). Watch app sideloaded the same day.
-- If the public URL fails: Tailscale had disconnected on 2026-12-12; `Tailscale up` then `scripts/tunnel.sh funnel` fixed it.
-- `scripts/agentflow-admin.sh tasks` shows recent tasks (status and timing, never text).
+## 5. Build, install, test
 
-Next build steps after that:
-0. **Phase 5 built (ADR 0012):** accounts by email code (mock mailer until a Resend domain is set: the code is in the server log as [MOCK]); devices added and removed on the phone (watch: Settings → Watch pairing; Mac: `scripts/pair-mac.sh`); token rotation; risky commands (Are you sure? / block); Always allow → native Claude Code allow rules. Verified on hardware 2026-12-12 (P5-1..3). Before a public launch: Resend domain, AGENTFLOW_EMAIL_PEPPER, hosting. Daily transcription cap done (ADR 0014, 30 min/24 h).
-0. **Phase 2 built (ADR 0011):** OpenAI cleanup (`gpt-6-luna`) kept apart from the original with an intent guard; watch Review shows "Cleaned up"; Setup → Word list; watch "Type on Mac" (bridge pastes at the cursor; needs Accessibility for the app running the bridge, else it copies). Verified on hardware 2026-12-12 (P2-1, P2-2). Transcription moved to `gpt-transcribe` (ADR 0013), with the word list sent as `keywords`.
-0. **Ask Claude on the user's own Claude (ADR 0010):** onboarding on the phone chooses Claude plan (through the Mac) or API key (phone-direct, Keychain). Server default `AGENTFLOW_AGENT=bridge` never calls Claude. ASK-2 (plan) verified on hardware 2026-12-12; ASK-3 (API key) pending.
-1. **Transcription stays on the developer's OpenAI key** (user decision 2026-12-12: cheap, ~$0.0015 per recording). Claude costs are all on each user's own account.
-3. **Live Activity** "Armed" badge on the lock screen: **on hold** (the user said 2026-12-12). Needs a widget extension target.
+**Tests:**
+- Backend (112 passed):
+  ```bash
+  cd backend && uv run --group dev pytest -q
+  ```
+- Bridge (29 passed):
+  ```bash
+  cd bridge && uv run --group dev pytest -q
+  ```
+- Voice routing (33/33): `scripts/test-voice-route.sh`
+- Reminder phrases (54/54): `scripts/test-reminder-parse.sh`
+- Security checks against the live server:
+  ```bash
+  python3 -I scripts/security-check.py https://skubis-macbook-pro.tailc338d3.ts.net
+  ```
 
-**Starting the next session:**
-1. Start the backend:
-   ```bash
-   scripts/run-backend.sh
-   ```
-2. Check the Funnel URL answers (§3).
-3. Ask the user to open CompanionProbe once so it re-arms.
-
-Nothing needs rebuilding unless code changes.
-
-Still undecided by the user:
-- **Hold-to-talk** (hold START, release to stop), like the Pebble Index 01 ring.
-- **Track A:** once an FR570/970 is bought.
-- **Armed-mode endurance tests:** battery over 30–60 min locked, a phone call, music.
-
-### Decided: microphone source by device (docs/adr/0003-mic-source-by-device.md)
-The user chose this on 2026-12-11: watches **with** a mic use it, and watches **without** one use the iPhone mic. Nothing is built yet.
-
-- **Auto-detect at runtime:**
-  - `(Toybox has :Audio) && (Audio has :Capture)` plus `isFormatSupported` → **WatchMic**. Uploads go through Garmin Connect, so the AgentFlow iPhone app isn't needed.
-  - Otherwise → **PhoneMic** (the FR265 today).
-  - Settings → Microphone offers Auto / Watch / iPhone.
-- **PhoneMic, so the app doesn't have to stay open:**
-  1. **Armed mode — build first.**
-     - Arm once in the iPhone app; the session keeps running in the background and only the START→stop slice is uploaded.
-     - About 0.5 s of pre-roll should fix the clipped first word.
-     - A Live Activity shows the mic is armed.
-     - New watch error: "Phone mic not armed. Open the iPhone app."
-  2. **Push to Talk experiment.**
-     - `requestBeginTransmitting` after a CoreBluetooth event may start the mic from the background.
-     - Unverified with Connect IQ messages. Probably needs the paid Apple Developer Program.
-  3. **Desk mode — later.** START calls the Mac backend through Garmin Connect, and the Mac records with its own mic.
-- **Ruled out:** `AudioRecordingIntent` (Shortcuts, Action Button). It can't start recording from the background.
-
-### Decided: one iPhone app for all watches, with a Thoughts library (docs/adr/0004-one-app-thoughts-library.md)
-- **Watches with a mic also go through the AgentFlow iPhone app.**
-  - Audio chunks travel over `Communications.transmit`.
-  - The watch buffers while the phone is out of reach.
-  - Garmin Connect `makeWebRequest` is the fallback.
-- **Every capture is saved** in the app's library, Pebble-style: search, filters, export, offline queue with auto-retry.
-- **Watch actions:** default is "save as a thought"; sending to Claude or Claude Code is the Ask action.
-- **Not measured yet:** `transmit` throughput and reliability for audio. Test on an FR570/970 before relying on it.
-
-## 3. Starting a test session (stable URL since 2026-12-11, ADR 0005)
-
-The server's public address is now fixed: **https://skubis-macbook-pro.tailc338d3.ts.net** (Tailscale Funnel).
-Both apps have it built in, so a new session needs **no rebuild and no re-pairing**.
-
-1. Start the backend as a background task:
-   ```bash
-   scripts/run-backend.sh
-   ```
-2. The Funnel normally comes back by itself (it was started with `--bg` and survives reboots). Check it:
-   ```bash
-   curl -s https://skubis-macbook-pro.tailc338d3.ts.net/healthz
-   ```
-   - If that fails, make sure Tailscale is running and connected (menu bar icon), then run `scripts/tunnel.sh funnel`.
-   - The Tailscale CLI is at `/Applications/Tailscale.app/Contents/MacOS/Tailscale`.
-   - Turn it off with `scripts/tunnel.sh funnel-off`.
-   - Fallback if Tailscale is unavailable: `scripts/tunnel.sh` (Cloudflare quick tunnel, random URL, which means rebuilding both apps as below).
-3. The Mac must stay awake (lid open) while testing.
-
-**Rebuilding (only when code changes):**
+**Watch app.** Build all four devices; JDK 21 is needed on PATH:
 ```bash
-scripts/build-watch.sh agentflow fr265 https://skubis-macbook-pro.tailc338d3.ts.net
+export PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH; for d in fr265 fr265s fr970 fr57042mm; do scripts/build-watch.sh agentflow $d https://skubis-macbook-pro.tailc338d3.ts.net; done
 ```
-- This writes `build/agentflow-fr265.prg`. Copy it to `~/Desktop/AGENTFLOW-NEW-APP.prg` so the user can't pick the wrong file.
-- Sideloading a new `.prg` wipes the watch app's storage, so the watch must pair again.
+- Then copy `build/agentflow-fr265.prg` to `~/Desktop/AGENTFLOW-NEW-APP.prg`; that's the only file
+  the user sideloads.
+- The current Desktop copy is from 2026-12-13 21:51.
 
+**Layout check** after any watch UI change:
 ```bash
-cd ios/CompanionProbe && xcodebuild -project CompanionProbe.xcodeproj -scheme CompanionProbe -destination 'id=00008130-000974C414F8001C' -configuration Debug -derivedDataPath /tmp/afdd -allowProvisioningUpdates AGENTFLOW_SERVER_URL=https://skubis-macbook-pro.tailc338d3.ts.net build
+scripts/watch-gallery.sh <out dir> fr265 fr265s
+```
+- It screenshots all 25 gallery screens in the simulator.
+- `swift scripts/watch-gallery/sheet.swift <dir> <out.png>` makes a contact sheet.
+- The gallery **overwrites `build/agentflow-<dev>.prg`**, so rebuild the normal builds afterwards.
+  Never sideload a gallery or tour build.
+
+**iPhone app:**
+```bash
+cd ios/CompanionProbe && xcodebuild -project CompanionProbe.xcodeproj -scheme CompanionProbe -destination 'platform=iOS,id=00008130-000974C414F8001C' -configuration Debug -derivedDataPath /tmp/afdd -allowProvisioningUpdates AGENTFLOW_SERVER_URL=https://skubis-macbook-pro.tailc338d3.ts.net build
 ```
 ```bash
 xcrun devicectl device install app --device 00008130-000974C414F8001C /tmp/afdd/Build/Products/Debug-iphoneos/CompanionProbe.app
 ```
-- After a rebuild with a different URL, the phone app switches to it by itself; a URL typed by hand is kept otherwise.
-- Installing kills the running app, so the user must open it once to re-arm the mic.
-- The iPhone app is signed with a **free personal team** (team `J48W6UD673`). It **expires 7 days after install**, so rebuild and reinstall when it stops opening.
+- The phone must be unlocked.
+- It's signed with free personal team `J48W6UD673`.
+- New Swift files are picked up automatically (synchronized groups).
 
-**Admin:**
-```bash
-scripts/agentflow-admin.sh devices
-```
-```bash
-scripts/agentflow-admin.sh pair-confirm <code>
-```
-```bash
-scripts/agentflow-admin.sh reports
-```
-```bash
-scripts/agentflow-admin.sh purge-stale
-```
-- One stale `uploading` recording is left over from the security test. Run `purge-stale` to clear it.
+**API contract.** After an endpoint change, regenerate `protocol/openapi.v0.json` with the command
+in `docs/API.md`.
 
-## 4. Practical lessons from hardware (do not rediscover)
+## 6. Lessons from hardware (don't rediscover)
 
-- **Sideloading on macOS:** OpenMTP → `GARMIN/APPS`.
-  - **Quit Garmin Express** first; it grabs the USB connection.
-  - **Quit Brave** too: it held the watch's USB connection and blocked OpenMTP.
-  - Close OpenMTP before unplugging.
-  - The watch confirms with "<App name> has been installed". **Check the name.** The user once copied the old probe by mistake.
-- **Old probe builds** were moved to `build/probes/` so they can't be confused with the product app.
-  - The probe was deleted from the watch. Restore it only for transport benchmarks.
-- **Replacing a `.prg` wipes that app's Storage**, so a watch token is lost and the app must pair again. Revoke the stale device afterwards.
-- **Watch crash logs:** `GARMIN/APPS/LOGS/CIQ_LOG.YML` (or `.BAK`). Ask the user to copy it into `build/`.
-- **Monkey C:** no per-byte loops over KB-sized buffers. That tripped the watchdog.
-- **Garmin error codes seen:** `-104` = phone not connected over BLE. `-200` = raw body rejected. `-102` = request too large.
-- **Simulator screenshots:**
-  - Launch with `monkeydo build/<app>.prg fr265`.
-  - Find the window ID with a small CoreGraphics Swift script.
-  - Capture with `screencapture -x -o -l <id>`. Screen-recording permission has been granted.
-  - Use a **tour build** (`AGENTFLOW_TOUR=1 scripts/build-watch.sh agentflow fr265 <url>`) to step through every screen. **Never sideload a tour build.**
-  - The latest sheet is `docs/images/phase1-screens-fr265-simulator.png`.
-- **Do not trust the API from memory.** Garmin's official API docs are local at `$(cat ~/Library/Application\ Support/Garmin/ConnectIQ/current-sdk.cfg)doc/Toybox/`. Check every API there.
-- **monkeyc needs JDK 21** on PATH: `/opt/homebrew/opt/openjdk@21/bin`. `scripts/build-watch.sh` sets this.
+**Sideloading the watch app:**
+- Use OpenMTP → `GARMIN/APPS`.
+- Quit Garmin Express **and Brave** first; both grab the watch's USB connection.
+- Close OpenMTP before unplugging.
+- The watch says "<App name> has been installed". Check the name.
+- Replacing a `.prg` can wipe that app's storage. If requests fail afterwards, pair again (watch
+  Settings → Watch pairing) and revoke the stale device.
+- Watch crash logs: `GARMIN/APPS/LOGS/CIQ_LOG.YML`.
 
-## 5. Code map
+**Garmin error codes seen:**
+- `-104`: phone not connected over Bluetooth.
+- `-200`: raw body rejected; the FR265 must send base64 in JSON.
+- `-102`: request too large (a body of 32 KB or more).
 
-- **`garmin/agentflow/`** — the product app. App ID `7f629b48…8b20`. Targets fr265, fr265s, fr570 42/47 and fr970; builds with 0 warnings.
-  - `AgentFlowApp.mc`: app entry point and the `Nav` module.
-  - `Session.mc`: state machine. Every state has a timeout: start 6 s, result 30 s, recording cap 31 s.
-  - `PhoneMic.mc`: the mic source (Track B). Native capture should implement the same `start`/`stop`/`cancel`/`readyError`/`name`.
-  - `Theme.mc`: colours, text, pills, icons, buzz.
-  - `VoiceViews.mc`: Home, Recording, Transcribing, Review (with voice-route "To Notion"), Saved, Error, short-recording check.
-  - `AskViews.mc`: Send to picker, Working, Claude Code approval, Answer. All real; the Preview screens were removed (ADR 0023).
-  - `Gallery.mc`: simulator-only layout gallery, gated by `BuildConfig.GALLERY`.
-  - `SettingsViews.mc`: Settings menu and watch pairing.
-  - `Tour.mc`: simulator-only tour, gated by `BuildConfig.TOUR`.
-- **Phone ↔ watch messages:**
-  - Watch → phone: `{"cmd": start|stop|cancel|ping}`.
-  - Phone → watch: `{"type": state|transcript|error, "text": …}`. The state texts the watch acts on are `recording` and `transcribing`.
-- **`garmin/common/`** — `Api.mc`, `Pairing.mc` (with `status` and `listener`), `Log.mc`, `LogView.mc`, and `config/BuildConfig.mc`. The build script replaces `BuildConfig.mc` with the URL and tour flag; the repo copy stays empty and false.
-- **`garmin/remote-probe/`, `garmin/capture-probe/`** — Phase 0 test tools.
-- **`ios/CompanionProbe/`** — SwiftUI app on the Connect IQ iOS SDK 1.8.0.
-  - Talks to both watch app IDs and replies to whichever sent the message.
-  - Records AAC 16 kHz mono with a 30 s cap; reaching the cap triggers an upload.
-  - Handles `cancel`.
-  - The server URL comes from the `AGENTFLOW_SERVER_URL` build setting.
-- **`backend/`** — FastAPI, SQLAlchemy, SQLite. 107 tests pass (as of 2026-12-12):
-  ```bash
-  cd backend && uv run --group dev pytest -q
-  ```
-  - Transcription uses `gpt-transcribe` (ADR 0013). The key is only in `backend/.env`. **Never print or stage it.**
-- **`scripts/`** — `run-backend.sh`, `tunnel.sh`, `agentflow-admin.sh`, `build-watch.sh`, `security-check.py`.
+**Watch ↔ phone:**
+- `away` does reach the phone when AgentFlow closes.
+- `registerForPhoneAppMessages` hands a just-opened app the messages sent while it was closed, so
+  the watch ignores messages until Home has shown once.
 
-## 6. Rules that must not slip
+**Phone:**
+- When the phone is locked, a sync can arrive minutes late. The phone's retry delivers it (seen
+  with a reminder result: 2.5 min).
 
-- Label every result **verified on hardware**, **simulator only**, or **mock**. Only hardware counts.
-- AI apps get only what the user turns on: Sync Thoughts and Let AI apps add notes are both opt-in, and apps can never change or delete. Never automate Claude Code permission approvals.
-- Never invent APIs. Check them against the local SDK docs and cite them.
+**Claude Code:**
+- acceptEdits allows new files without asking. To test approvals, ask for a delete (`rm`).
+
+**Round screens:**
+- One-line hints of about 24 characters or more get clipped at the bottom edge (Working screen, fixed
+  12-13). Check new hints in the gallery.
+
+**Monkey C:**
+- No per-byte loops over KB-sized buffers; they tripped the watchdog.
+
+**APIs:**
+- Never trust an API from memory. Garmin's docs are local, at
+  `$(cat ~/Library/Application\ Support/Garmin/ConnectIQ/current-sdk.cfg)doc/Toybox/`, and every
+  API used is cited in `docs/GARMIN_COMPATIBILITY.md`.
+- The iOS Connect IQ SDK headers are under
+  `/tmp/afdd/SourcePackages/checkouts/connectiq-companion-app-sdk-ios/` after a build.
+
+**Claude.ai and tool lists:**
+- claude.ai caches the MCP tool list. After adding or renaming a tool, disconnect and reconnect
+  the connector.
+
+## 7. Code map
+
+- **`garmin/agentflow/source/`**: the watch app (app ID `7f629b48…8b20`; fr265, fr265s, fr570
+  42/47, fr970).
+  - `Session.mc`: the state machine, with timeouts on every state. Walk-away state: `bgAgent` and
+    `_opened`.
+  - `PhoneMic.mc`: the iPhone-mic source. **Its header comment is the full watch ↔ phone message
+    list.**
+  - `VoiceViews.mc`: Home, Recording, Review, Saved, Error.
+  - `AskViews.mc`: Send to, Working, Stop it?, approval, answer.
+  - `AgentFlowApp.mc`: entry point and `Nav`.
+  - `Theme.mc`: colours and layout helpers.
+  - `SettingsViews.mc`: Settings and watch pairing.
+  - `Gallery.mc` / `Tour.mc`: simulator only.
+  - Shared code is in `garmin/common/`. The build script generates `BuildConfig.mc` (URL, GALLERY,
+    TOUR, AD flags).
+- **`ios/CompanionProbe/CompanionProbe/`**: the iPhone app (SwiftUI, Connect IQ iOS SDK).
+  - `Coordinator.swift`: watch messages, recording, routing, ask Claude / Claude Code, approvals,
+    reminders, walk-away state.
+  - `VoiceRoute.swift`: voice routing and folder names.
+  - `ReminderParse.swift`: spoken times → date.
+  - `Reminders.swift`: EventKit.
+  - `WatchLink.swift`: the Connect IQ link, including `openApp`.
+  - `Notifier.swift`: local notifications.
+  - `ThoughtSync.swift`, `Webhooks.swift`, `Notion*.swift`, `IntegrationsView.swift` (AI apps).
+  - `BackendClient.swift`, `DiagLog.swift`.
+- **`backend/app/`**: FastAPI.
+  - `api/`: recordings, tasks (including `GET /v0/tasks/projects`), bridge, mcp, accounts.
+  - `mcp_app.py`: MCP tools.
+  - `oauth.py`: AI-app sign-in.
+  - `config.py`: limits (`approval_ttl_s` 300).
+  - `agents/`.
+- **`bridge/agentflow_bridge/`**: the Mac helper.
+  - `runner.py`: the `claude -p` flags, ASK and DENY rules.
+  - `hook.py`: the permission hook.
+- **`mac-app/`**: the menu-bar app (`scripts/build-mac-app.sh`).
+- **Docs:**
+  - `docs/TECHNICAL_VALIDATION.md` (every test result);
+  - `docs/API.md`;
+  - `docs/GARMIN_COMPATIBILITY.md`;
+  - `docs/REVIEW-2026-12-12.md` (whole-system review; F1–F7 done, F8 = signing);
+  - `docs/EVENING_DIGEST.md`;
+  - `docs/ROADMAP.md`;
+  - `docs/adr/`.
+
+## 8. User decisions to remember
+
+**Platform:**
+- Garmin + Claude only. Apple Watch is not for now. Anthropic has a free official Claude Apple
+  Watch app; only Claude Code control plus capture-to-memory might be worth adding later, and that
+  would change CLAUDE.md.
+- Phase 1 work started under an approved exception (ADR 0002). Track A is still owed.
+- Microphone by device: watches with a mic use it; watches without one use the iPhone (ADR 0003).
+  One iPhone app serves all watches (ADR 0004).
+
+**Costs:**
+- Each user brings their own Claude (plan via the Mac, or an API key). The developer pays no model
+  costs.
+- Transcription stays on the developer's OpenAI key (about $0.0015 per recording).
+
+**Business model** (not built; needs an ADR):
+- Garmin app free; iPhone subscription $39/yr with a 7-day trial; $80 Founder Lifetime for the
+  first ~500 buyers; no monthly plan.
+- The Apple review test of the always-armed mic is **on hold until the user is ready to sell**.
+
+**On hold or dropped:**
+- On hold: Phase 6 (store and TestFlight), the Live Activity, answers to Notion.
+- Dropped: Granola.
+- Undecided: hold-to-talk.
+
+**Feature defaults (12-13):**
+- Digest at 9 PM, saved to Thoughts.
+- Approvals wait 5 min.
+- BACK leaves a task running; START then confirm stops it; DOWN on Home shows it.
+- Folder by voice: "Claude Code in <folder>, …".
+
+## 9. Rules that must not slip
+
+- Label every result **hardware**, **simulator only** or **mock**. Only hardware counts as
+  validated.
+- Never invent APIs. Check the local SDK docs and cite them.
+- Never automate Claude Code permission approvals, and never approve OS prompts for the user.
+- AI apps only get what the user turns on (Sync, AI notes). They can never change or delete.
 - No secrets in Git (`.env`, `*.der`, `*.pem`). The developer key lives in `~/.garmin/`.
-- Raw audio is deleted after transcription. Retries and memory stay bounded. The backend binds to 127.0.0.1.
-- Record each significant decision as an ADR. Update `docs/TECHNICAL_VALIDATION.md` and `docs/ROADMAP.md` as work completes.
-- The user is fine with commits and pushes to `main` as work completes. No PRs unless asked.
-- The user isn't a developer: give step-by-step physical instructions (which button, which file) and keep them short.
+- Raw audio is deleted after transcription. The original transcript is kept apart from cleaned
+  text.
+- Retries and memory stay bounded (watch: at most 2 retries; the open-app request: at most 2
+  tries).
+- The backend binds to 127.0.0.1.
+- Every significant decision gets an ADR. Update `docs/TECHNICAL_VALIDATION.md` with every test.
 
+## 10. Suggested next work (the user picks)
 
-## AgentFlow for Mac, menu-bar app (ADR 0017, 2026-12-12)
-- `scripts/build-mac-app.sh <server>` builds `build/AgentFlow.app`, installed in /Applications. It runs the helper as a child process and is a login item. It replaces pair-mac.sh, run-bridge.sh and the ADR 0016 installer for users.
-- Developer scripts still work, but never run them alongside the app: the app refuses to start a second helper.
-- MH-2 pending: the panel, a live task, Type on Mac permissions, folder buttons.
-- 2026-12-13: if the helper stops or the server can't be reached, the app now retries by itself
-  (5 s doubling to 60 s, for up to a day). Before, a failed check waited for "Try again", and the Mac
-  stayed offline after it woke while the server was down (seen on hardware: helper ended at 19:39
-  on wake, cause not in the logs). Each rebuild is ad hoc signed, so macOS may ask again for
-  Accessibility (Type on Mac).
+1. Act on the WA-2 re-test. If the open-app prompt stays refused, research the background-service
+   route in §3 (ADR first).
+2. A real Slack webhook (about 15 min: an incoming webhook pasted into AgentFlow → Webhook).
+3. Keep the server running without a Claude session (launchd), so the digest and the watch don't
+   depend on one.
+4. Encrypt synced thoughts, and write the privacy notice.
+5. ASK-3 (Ask Claude with your own API key) and MH-2 (the menu-bar app panel).
+6. Going public: hosting, Resend, the Apple Developer ID. Then the business model ADR and the
+   in-app purchase.
+7. Track A once an FR570/970 arrives.

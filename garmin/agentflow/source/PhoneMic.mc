@@ -1,7 +1,7 @@
 // Mic source for watches without Audio.Capture (Track B): the iPhone
 // companion records with its microphone. Messages over Communications.transmit:
 //   watch -> phone: {"cmd" => "start" | "stop" | "cancel" | "ping", "t" => ms}
-//                   {"cmd" => "dest", "d" => "note" | "claude" | "claudeCode" | "mac" | "notion"}  (Review: Save / Ask)
+//                   {"cmd" => "dest", "d" => "note" | "claude" | "claudeCode" | "mac" | "notion" | "reminder"}  (Review: Save / Ask)
 //                   {"cmd" => "redo"}  (Review: Redo, the phone drops the last thought)
 //                   {"cmd" => "askCancel"}  (Back while waiting for Claude)
 //                   {"cmd" => "approve", "id" => String, "allow" => 0 | 1}  (Claude Code prompt)
