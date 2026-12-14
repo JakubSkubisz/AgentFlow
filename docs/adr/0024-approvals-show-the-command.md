@@ -38,5 +38,5 @@ Date: 2026-12-13. Status: accepted. Follows the whole-system review (docs/REVIEW
 - Hardware re-test 2026-12-13: PASS (TECHNICAL_VALIDATION RT-1 to RT-4).
 - Redo was first two presses ("Sure?", then DOWN again within 3 s). On hardware the user found the
   second press unwanted, and holding DOWN opens Garmin's music controls. So it became one press,
-  with the safety net on the phone instead (the review's own suggestion). That version still needs
-  one hardware check.
+  with the safety net on the phone instead (the review's own suggestion). Checked on hardware the
+  same evening: PASS (RT-3).

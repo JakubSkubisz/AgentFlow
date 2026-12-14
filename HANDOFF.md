@@ -13,9 +13,9 @@ the user stopped testing for the day). **Section 0 is the newest state; read it 
 
 **2026-12-13: Fix-first F1–F7 done in code** (status at the end of the table in docs/REVIEW-2026-12-12.md;
 ADR 0024). Backend 110 passed, bridge 29 passed. Watch builds fr265/fr265s/fr970/fr570 clean, and the
-gallery layout was checked. Hardware re-test the same evening: PASS (TECHNICAL_VALIDATION RT-1 to RT-4). Redo then became one
-press with a safety net on the phone. Re-test that once: record, press DOWN, press BACK while it
-records again, and check the first thought is still in Thoughts.
+gallery layout was checked. Hardware re-test the same evening: PASS (TECHNICAL_VALIDATION RT-1 to RT-4). Redo then became one press with a safety net on the phone, also PASS on hardware: after DOWN,
+then BACK while it records again, the first thought stays in Thoughts. Fix-first F1–F7 are done
+and verified. F8, the free signing, remains: the phone app stops opening Dec 17 ~11 PM CST.
 Five reviewers walked real scenarios through watch, phone, Mac, backend and product:
 **docs/REVIEW-2026-12-12.md**. Start with its "Fix first" table (F1–F8, all re-checked in code),
 then the workflow list. Nothing was changed by the review itself.
