@@ -81,6 +81,7 @@ Every row states how it was verified. Only **hardware** rows count toward Phase 
 | RM-2 | The reminder's alert buzzes the watch (Garmin Connect mirrors the iPhone notification) | FR265 + iPhone | hardware | **to test** | |
 | RM-3 | Reminders not allowed → watch says how to fix; phone's thought offers "Add to Reminders" | FR265 + iPhone | hardware | **to test** | |
 | WA-0 | Folder by voice (ADR 0027): "Claude Code in sandbox, …", "Ask Claude Code in web app to …" | `scripts/test-voice-route.sh` (swiftc) | **mock** (unit test) | 33/33 pass (routing + folders) | 2026-12-13 |
+| WA-S | Walk-away and reminder screens fit (home-working, asking-code, stop-ask, review-code-folder, settings, review/asking/answer-reminder) | Connect IQ simulator, fr265 + fr265s | **simulator only** | PASS after one fix: Working's hint "Back: leave · Start: stop" was clipped at the round bottom edge. It is now two lines, and the timer sits by the name | 2026-12-13 |
 | WA-1 | BACK on Working → Home "Claude Code working"; task still finishes; answer shows on the watch | FR265 + iPhone + Mac | hardware | **to test** | |
 | WA-2 | Leave AgentFlow during a task that needs an OK → iPhone notification on the watch, and Garmin's "open AgentFlow?" prompt (`openAppRequest`) → open → the approval shows with the time left | FR265 + iPhone + Mac | hardware | **to test** (whether the prompt buzzes is unknown) | |
 | WA-3 | Leave AgentFlow, task finishes → buzz; reopen AgentFlow → the answer shows once | FR265 + iPhone + Mac | hardware | **to test** | |

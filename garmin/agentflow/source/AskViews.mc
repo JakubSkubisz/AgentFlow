@@ -107,7 +107,9 @@ class AskingView extends WatchUi.View {
         var verb = "Claude Code".equals(s.askAgent) ? "Working"
                  : ("Mac".equals(s.askAgent) || "Notion".equals(s.askAgent)) ? "Sending"
                  : "Reminders".equals(s.askAgent) ? "Adding" : "Thinking";
-        Theme.title(dc, s.askAgent, Theme.MUTED);
+        // The timer sits by the name, so the two button hints get a line each (one line was too
+        // wide for the round bottom edge: simulator, fr265 and fr265s).
+        Theme.title(dc, s.askAgent + " · " + Theme.mmss(s.askElapsedMs()), Theme.MUTED);
         Theme.text(dc, cx, h * 32 / 100, Gfx.FONT_MEDIUM, verb, Theme.FG);
         // Three dots that light up in turn.
         var r = w * 18 / 1000 + 2;
@@ -119,8 +121,8 @@ class AskingView extends WatchUi.View {
         if (s.askStep.length() > 0) {
             Theme.wrapped(dc, cx, h * 59 / 100, w * 78 / 100, h * 21 / 100, Gfx.FONT_XTINY, s.askStep, Theme.FG);
         }
-        Theme.text(dc, cx, h * 74 / 100, Gfx.FONT_XTINY, Theme.mmss(s.askElapsedMs()), Theme.MUTED);
-        Theme.hint(dc, "Back: leave · Start: stop");
+        Theme.text(dc, cx, h * 75 / 100, Gfx.FONT_XTINY, "Back: leave", Theme.MUTED);
+        Theme.hint(dc, "Start: stop");
     }
 }
 
