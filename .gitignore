@@ -33,3 +33,6 @@ ios/**/DerivedData/
 .DS_Store
 
 build/
+
+# Swift Package Manager build output (mac-app/.build was committed by mistake on 2026-12-12)
+.build/
