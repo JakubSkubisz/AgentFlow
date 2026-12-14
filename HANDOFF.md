@@ -13,8 +13,9 @@ the user stopped testing for the day). **Section 0 is the newest state; read it 
 
 **2026-12-13: Fix-first F1–F7 done in code** (status at the end of the table in docs/REVIEW-2026-12-12.md;
 ADR 0024). Backend 110 passed, bridge 29 passed. Watch builds fr265/fr265s/fr970/fr570 clean, and the
-gallery layout was checked. Hardware re-test still owed: approval with a long command, Redo twice,
-Mac asleep → "didn't pick it up", and a long walk without signal.
+gallery layout was checked. Hardware re-test the same evening: PASS (TECHNICAL_VALIDATION RT-1 to RT-4). Redo then became one
+press with a safety net on the phone. Re-test that once: record, press DOWN, press BACK while it
+records again, and check the first thought is still in Thoughts.
 Five reviewers walked real scenarios through watch, phone, Mac, backend and product:
 **docs/REVIEW-2026-12-12.md**. Start with its "Fix first" table (F1–F8, all re-checked in code),
 then the workflow list. Nothing was changed by the review itself.

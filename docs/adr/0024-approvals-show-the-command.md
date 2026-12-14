@@ -25,13 +25,18 @@ Date: 2026-12-13. Status: accepted. Follows the whole-system review (docs/REVIEW
    (`limits.unclaimed_task_s`) fails with "Your Mac didn't pick it up in time. Nothing ran." The
    Mac's claim skips older tasks, and the phone's next status check marks them failed.
 5. **Watch buttons:** Redo on Review and Always on approvals are only the DOWN button or a tap,
-   never a swipe. Redo takes two presses within 3 s ("Sure?"). An approval ignores presses in its
-   first second, so a press already on its way can't approve it.
+   never a swipe. Redo is one press. The phone keeps the capture it replaces until the new one is
+   saved. So a Redo by mistake loses nothing: Back, no signal, nothing said or a failed upload all
+   keep it. An approval ignores presses in its first second, so a press already on its way can't
+   approve it.
 
 ## Consequences
 - Longer everyday commands now take one more press ("Yes, run") and can't be set to Always.
   Accepted: this is the safety the product promises.
 - For commands over about 120 characters, the watch shows the start and the end but not the
   middle. The phone shows all of it.
-- Simulator-only so far: the layouts were checked on fr265 and fr265s (gallery). Hardware
-  re-test pending.
+- Hardware re-test 2026-12-13: PASS (TECHNICAL_VALIDATION RT-1 to RT-4).
+- Redo was first two presses ("Sure?", then DOWN again within 3 s). On hardware the user found the
+  second press unwanted, and holding DOWN opens Garmin's music controls. So it became one press,
+  with the safety net on the phone instead (the review's own suggestion). That version still needs
+  one hardware check.
