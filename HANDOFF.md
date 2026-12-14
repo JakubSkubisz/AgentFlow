@@ -60,7 +60,7 @@ routing. Granola was **dropped** by the user. Each piece has an ADR and a row in
   - `backend/.env` holds `AGENTFLOW_PUBLIC_URL=https://skubis-macbook-pro.tailc338d3.ts.net`; the MCP server only exists when it's set.
   - It also holds `OPENAI_API_KEY` and `NOTION_CLIENT_ID` / `NOTION_CLIENT_SECRET`. **Never print or stage them.**
   - Embeddings default to `openai`. Set `AGENTFLOW_EMBEDDINGS=off` for word-only search.
-- **Installed:** the iPhone app and watch app were installed 2026-12-12. The free-team phone build expires about **Dec 19**; rebuild and reinstall then.
+- **Installed:** the iPhone app and watch app were installed 2026-12-12. The free-team phone build expires **Dec 17, ~11 PM CST** (profile ExpirationDate 2026-12-18T05:00:36Z, read from the installed build on 2026-12-13). Reinstalling before then does NOT extend it: Xcode reuses the same 7-day profile until it runs out. Rebuild and reinstall after it expires, or use the $99 account.
 - **Connected AI apps** (iPhone → Setup → Integrations → AI apps): claude.ai, reconnected once, so an older "Claude" entry may still be listed and can be removed; and Claude Code, from a test folder whose registration was removed.
 - **Sync Thoughts and Let AI apps add notes:** both **on** for the user's account.
 
@@ -177,7 +177,7 @@ Done 2026-12-12 (verified on hardware):
 - Config `~/.agentflow/bridge.toml` (folder `sandbox` = `~/AgentFlow-Sandbox`, $1 cap); token `~/.agentflow/bridge-token` (0600), made with `agentflow-admin.sh bridge-token`.
 - Needs Claude Code installed and signed in on the Mac (`curl -fsSL https://claude.ai/install.sh | bash`, then `claude` once). The bridge log says at startup whether it's signed in.
 - Phone: `askAgent` in `Coordinator.swift` (Claude and Claude Code, approvals forwarded, notification). Watch: Working screen with live step, `AskApprovalView` (press twice to Allow, Back denies).
-- Phone app reinstalled 2026-12-12 (free-team build now expires ~Dec 19). Watch app sideloaded the same day.
+- Phone app reinstalled 2026-12-12 (free-team profile expires Dec 17, ~11 PM CST; see above). Watch app sideloaded the same day.
 - If the public URL fails: Tailscale had disconnected on 2026-12-12; `Tailscale up` then `scripts/tunnel.sh funnel` fixed it.
 - `scripts/agentflow-admin.sh tasks` shows recent tasks (status and timing, never text).
 
