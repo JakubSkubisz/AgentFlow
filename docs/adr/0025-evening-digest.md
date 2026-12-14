@@ -18,6 +18,9 @@ each evening, with no new app work and no new provider keys.
   - Nothing is invented: unclear items keep "(?)".
   - Notes added by apps, including earlier digests, are skipped.
   - It makes at most one `add_thought` per run and retries at most once.
+  - A repeat run the same day adds nothing if today's digest is already saved and nothing new was
+    said since (added after the first night, when two runs a minute apart saved the same digest
+    twice).
   - If there are no notes, it adds nothing.
   - Its reply gives counts only.
 - **No app or server change.** The prompt is kept in `docs/EVENING_DIGEST.md` so the task can be
