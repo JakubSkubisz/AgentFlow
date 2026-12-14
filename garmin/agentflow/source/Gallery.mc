@@ -46,7 +46,7 @@ class Gallery {
             var v = new ReviewView(); _show("review-routed", v, new ReviewDelegate(v));
         } else if (_i == 7) {
             s.transcript = "Okay"; s.route = ""; s.transcriptCleaned = false;
-            var v = new ReviewView(); v.redo(); _show("review-short-redo-armed", v, new ReviewDelegate(v));
+            var v = new ReviewView(); _show("review-short", v, new ReviewDelegate(v));
         } else if (_i == 8) {
             var v = new AgentView(); v.sel = 3; _show("agents", v, new AgentDelegate(v));
         } else if (_i == 9) {

@@ -188,35 +188,11 @@ class ReviewView extends WatchUi.View {
     var redoX = 0;
     var btnY = 0;
     var btnW = 0;
-    hidden var _redoArmedAt = -1;
-    hidden var _disarm = null;
-
     function initialize() { View.initialize(); }
 
-    // Redo deletes this capture on the phone, so it takes two presses within 3 s
-    // (review 2026-12-12, F4: one press of DOWN, or a swipe, used to throw it away).
-    function redo() {
-        if (redoArmed()) { _redoArmedAt = -1; _stopDisarm(); Nav.session.redo(); return; }
-        _redoArmedAt = System.getTimer();
-        _stopDisarm();
-        _disarm = new Timer.Timer();          // the screen goes back to "Redo" when the 3 s are up
-        _disarm.start(method(:onDisarm), 3000, false);
-        WatchUi.requestUpdate();
-    }
-
-    function redoArmed() { return _redoArmedAt >= 0 && System.getTimer() - _redoArmedAt < 3000; }
-
-    function onDisarm() as Void {
-        _disarm = null;
-        _redoArmedAt = -1;
-        WatchUi.requestUpdate();
-    }
-
-    function onHide() { _stopDisarm(); }
-
-    hidden function _stopDisarm() {
-        if (_disarm != null) { _disarm.stop(); _disarm = null; }
-    }
+    // Redo: the DOWN button or a tap, never a swipe (review 2026-12-12, F4). One press: the phone
+    // keeps the capture it replaces until the new one is saved, so nothing is lost by mistake.
+    function redo() { Nav.session.redo(); }
 
     function onUpdate(dc) {
         var w = dc.getWidth();
@@ -246,10 +222,8 @@ class ReviewView extends WatchUi.View {
             Theme.pill(dc, saveX, btnY, btnW, Theme.BTN_H, Theme.GREEN, "Save", 0xEAF3DE);
             Theme.pill(dc, askX, btnY, btnW, Theme.BTN_H, Theme.PURPLE, "Ask", Theme.FG);
         }
-        var armed = redoArmed();
-        Theme.pill(dc, redoX, btnY, btnW, Theme.BTN_H, armed ? Theme.AMBER : Theme.SURFACE, armed ? "Sure?" : "Redo",
-                   armed ? 0x412402 : Theme.FG);
-        Theme.hint(dc, armed ? "Again to delete & redo" : routed ? "Start: send · Up: other" : "Up: ask · Down: redo");
+        Theme.pill(dc, redoX, btnY, btnW, Theme.BTN_H, Theme.SURFACE, "Redo", Theme.FG);
+        Theme.hint(dc, routed ? "Start: send · Up: other" : "Up: ask · Down: redo");
     }
 }
 

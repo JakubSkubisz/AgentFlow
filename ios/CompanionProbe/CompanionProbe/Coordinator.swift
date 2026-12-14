@@ -62,6 +62,8 @@ final class Coordinator: ObservableObject {
     let queue: UploadQueue
     /// The capture the watch is reviewing; Save / Ask / Redo apply to it.
     private var lastThought: Thought?
+    /// After Redo on the watch: the capture being replaced, kept until the new one is saved.
+    private var replacing: (thought: Thought, at: Date)?
     @Published var waitingCount = 0
 
     init(thoughts: ModelContext) {
@@ -236,7 +238,7 @@ final class Coordinator: ObservableObject {
         case "cancel": append("watch: cancel"); cancelRecording()
         case "ping": append("watch: ping"); link.send(["type": "state", "text": "pong", "n": waitingCount])
         case "dest": setDestination(m["d"] as? String)
-        case "redo": dropLastThought()
+        case "redo": redoRequested()
         case "askCancel": cancelAsk()
         case "approve": decideApproval(m)
         default: append("watch: unknown message")
@@ -245,6 +247,8 @@ final class Coordinator: ObservableObject {
 
     private func start() {
         guard !isRecording else { return }
+        if let r = replacing, Date().timeIntervalSince(r.at) > 15 { replacing = nil }  // only the capture right after Redo replaces
+        defer { if !isRecording { finishRedo(saved: false) } }   // the mic didn't start: keep the previous capture
         guard isPaired else { reportError("Phone not paired"); return }
         do {
             if armedMic.isArmed {
@@ -486,21 +490,33 @@ final class Coordinator: ObservableObject {
         }
     }
 
-    /// Review on the watch: Redo throws this capture away before recording again.
-    private func dropLastThought() {
+    /// Review on the watch: Redo records again. The capture it replaces stays until the new one
+    /// is saved, so a Redo pressed by mistake (then Back, no signal, or nothing said) loses nothing.
+    /// (Since 2026-12-13 Redo is one press: the hardware test found the "press again" step unwanted.)
+    private func redoRequested() {
         guard let t = lastThought, t.status == .saved else { return }
-        queue.forget(t)
-        ThoughtSync.shared.deleted(t.id)
-        thoughts.delete(t)
-        try? thoughts.save()
+        replacing = (t, Date())
         lastThought = nil
-        append("watch: redo, last capture removed")
+        append("watch: redo, previous capture kept until the new one is saved")
+    }
+
+    /// The capture after a Redo ended. Saved: the one it replaces goes now. Otherwise both stay.
+    private func finishRedo(saved: Bool) {
+        guard let old = replacing?.thought else { return }
+        replacing = nil
+        guard saved else { append("redo: previous capture kept"); return }
+        queue.forget(old)
+        ThoughtSync.shared.deleted(old.id)
+        thoughts.delete(old)
+        try? thoughts.save()
+        append("redo: previous capture replaced")
     }
 
     /// Watch pressed Back while recording: stop and throw the audio away, no upload.
     private func cancelRecording() {
         guard isRecording else { return }
         isRecording = false
+        finishRedo(saved: false)
         if usingArmed { armedMic.cancelCapture() } else { _ = try? recorder.stop() }
         link.send(["type": "state", "text": "cancelled"])
         append("Recording cancelled")
@@ -514,7 +530,10 @@ final class Coordinator: ObservableObject {
         isRecording = false
         stopRequestedAt = Date()
         let audio: Data, duration: TimeInterval
-        do { (audio, duration) = try usingArmed ? armedMic.endCapture() : recorder.stop() } catch { reportError(error.localizedDescription); return }
+        do { (audio, duration) = try usingArmed ? armedMic.endCapture() : recorder.stop() } catch {
+            finishRedo(saved: false)
+            reportError(error.localizedDescription); return
+        }
         append(String(format: "Uploading %d B (%.1fs)", audio.count, duration))
         if !fromWatch { link.send(["type": "state", "text": "transcribing"]) }
         let thought = Thought(source: "iPhone mic", durationSeconds: duration)
@@ -529,6 +548,7 @@ final class Coordinator: ObservableObject {
             case .transcript(let text):
                 lastTranscript = text
                 if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lastThought = nil }
+                finishRedo(saved: lastThought != nil)       // nothing said: keep the one it would replace
                 let ms = Int(Date().timeIntervalSince(stopRequestedAt ?? Date()) * 1000)
                 append("stop→transcript \(ms) ms")
                 // Keep watch messages small; the SDK asks for minimal message sizes.
@@ -547,10 +567,12 @@ final class Coordinator: ObservableObject {
                     Task { @MainActor in self?.append("sent to watch: \(res)") }
                 }
             case .queued:
+                finishRedo(saved: false)                    // not transcribed yet: keep both
                 append("No signal: capture kept on the phone, will send later")
                 lastSentWaiting = queue.waitingCount
                 link.send(["type": "state", "text": "queued", "n": lastSentWaiting])
             case .failed(let message):
+                finishRedo(saved: false)
                 reportError("Upload failed: \(message)", watchText: message)
             }
             if case .queued = outcome {} else { sendWaiting(queue.waitingCount) }  // no-op unless it changed
