@@ -349,3 +349,8 @@ scripts/agentflow-admin.sh purge-stale
 - `scripts/build-mac-app.sh <server>` builds `build/AgentFlow.app`, installed in /Applications. It runs the helper as a child process and is a login item. It replaces pair-mac.sh, run-bridge.sh and the ADR 0016 installer for users.
 - Developer scripts still work, but never run them alongside the app: the app refuses to start a second helper.
 - MH-2 pending: the panel, a live task, Type on Mac permissions, folder buttons.
+- 2026-12-13: if the helper stops or the server can't be reached, the app now retries by itself
+  (5 s doubling to 60 s, for up to a day). Before, a failed check waited for "Try again", and the Mac
+  stayed offline after it woke while the server was down (seen on hardware: helper ended at 19:39
+  on wake, cause not in the logs). Each rebuild is ad hoc signed, so macOS may ask again for
+  Accessibility (Type on Mac).

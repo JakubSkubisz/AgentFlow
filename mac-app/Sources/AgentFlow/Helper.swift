@@ -90,6 +90,8 @@ final class Helper: ObservableObject {
     private var pairProcess: Process?
     private var stopping = false
     private var restartDelay: Double = 5
+    private var failingSince: Date?
+    private var retryTask: Task<Void, Never>?
     private var poll: Timer?
     private var pasteWatch: Timer?
 
@@ -135,8 +137,14 @@ final class Helper: ObservableObject {
             return
         }
         let (rc, _) = await setup(["check"])
-        if rc == 3 { phase = .problem("Can't reach the AgentFlow server. Check the internet connection, then click Try again."); return }
+        if rc == 3 {
+            phase = .problem("Can't reach the AgentFlow server. Trying again by itself; check the internet connection.")
+            retryLater()
+            return
+        }
         if rc != 0 { startPairing(); return }
+        failingSince = nil
+        restartDelay = 5
         if !loginItemOn && !UserDefaults.standard.bool(forKey: "askedLogin") {
             UserDefaults.standard.set(true, forKey: "askedLogin")
             setLoginItem(true)
@@ -331,11 +339,23 @@ final class Helper: ObservableObject {
             return
         }
         phase = .problem("The helper stopped. Restarting…")
+        retryLater()
+    }
+
+    /// The helper stopped, or the server couldn't be reached (it was down, or the Mac just woke):
+    /// start again by ourselves, after 5 s doubling to 60 s, for up to a day (then "Try again").
+    /// Before 2026-12-13 a failed check waited for "Try again", so the Mac stayed offline.
+    private func retryLater() {
+        let since = failingSince ?? Date()
+        failingSince = since
+        guard Date().timeIntervalSince(since) < 24 * 3600 else { return }
         let delay = restartDelay
         restartDelay = min(restartDelay * 2, 60)
-        Task {
+        retryTask?.cancel()                     // one pending retry at a time, even after "Try again"
+        retryTask = Task {
             try? await Task.sleep(for: .seconds(delay))
-            if self.bridge == nil && !self.paused { await self.boot() }
+            guard !Task.isCancelled, self.bridge == nil, !self.paused, case .problem = self.phase else { return }
+            await self.boot()
         }
     }
 
