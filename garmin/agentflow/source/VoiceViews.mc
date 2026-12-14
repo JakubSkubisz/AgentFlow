@@ -189,18 +189,34 @@ class ReviewView extends WatchUi.View {
     var btnY = 0;
     var btnW = 0;
     hidden var _redoArmedAt = -1;
+    hidden var _disarm = null;
 
     function initialize() { View.initialize(); }
 
     // Redo deletes this capture on the phone, so it takes two presses within 3 s
     // (review 2026-12-12, F4: one press of DOWN, or a swipe, used to throw it away).
     function redo() {
-        if (redoArmed()) { _redoArmedAt = -1; Nav.session.redo(); return; }
+        if (redoArmed()) { _redoArmedAt = -1; _stopDisarm(); Nav.session.redo(); return; }
         _redoArmedAt = System.getTimer();
+        _stopDisarm();
+        _disarm = new Timer.Timer();          // the screen goes back to "Redo" when the 3 s are up
+        _disarm.start(method(:onDisarm), 3000, false);
         WatchUi.requestUpdate();
     }
 
     function redoArmed() { return _redoArmedAt >= 0 && System.getTimer() - _redoArmedAt < 3000; }
+
+    function onDisarm() as Void {
+        _disarm = null;
+        _redoArmedAt = -1;
+        WatchUi.requestUpdate();
+    }
+
+    function onHide() { _stopDisarm(); }
+
+    hidden function _stopDisarm() {
+        if (_disarm != null) { _disarm.stop(); _disarm = null; }
+    }
 
     function onUpdate(dc) {
         var w = dc.getWidth();
