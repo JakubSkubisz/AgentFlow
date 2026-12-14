@@ -75,7 +75,9 @@ Encoding of report entries: `container-codec-freq-channel` using API enum values
   their own line (ADR 0026/0027).
 - Connect IQ Mobile SDK for iOS (`ConnectIQ.h`): `openAppRequest:completion:` "Sends an open app
   request message request to the device". Used by the phone when the watch has left AgentFlow
-  (ADR 0027). How the FR265 shows it: **to verify on hardware**.
+  (ADR 0027). FR265 (hardware, 2026-12-13): `Failure_PromptNotDisplayed` both times, about 3 s
+  after the app closed ("received by the device but it chose not to display a message prompt",
+  `IQConstants.h`). Garmin doesn't document when the watch shows the prompt.
 - Not used: `Background.registerForPhoneAppMessageEvent` / `requestApplicationWake` (background
   services). The FR265 is listed for them, but walk-away works without a background permission.
 

@@ -544,8 +544,25 @@ final class Coordinator: ObservableObject {
     /// (Garmin shows a prompt), so one press gets back to the approval or the answer.
     private func callWatch(title: String, body: String, id: String, notify: Bool) {
         if notify { Notifier.post(title: title, body: body, id: id) }
-        if watchAway {
-            link.openApp { [weak self] r in Task { @MainActor in self?.append("asked the watch to open AgentFlow: \(r)") } }
+        askWatchToOpen(attempt: 1)
+    }
+
+    /// ADR 0027: ask Garmin to show "open AgentFlow?" on the watch. On the FR265 (hardware,
+    /// 2026-12-13) a request about 3 s after AgentFlow closed came back PromptNotDisplayed ("the
+    /// device ... chose not to display a message prompt", IQConstants.h). So ask once more 30 s
+    /// later, if the watch is still away and something still waits for it. Two tries at most.
+    private func askWatchToOpen(attempt: Int) {
+        guard watchAway else { return }
+        link.openApp { [weak self] r in
+            Task { @MainActor in
+                guard let self else { return }
+                self.append("asked the watch to open AgentFlow (try \(attempt)): \(r)")
+                guard attempt == 1, r.contains("PromptNotDisplayed") else { return }
+                try? await Task.sleep(for: .seconds(30))
+                if self.watchAway && (self.pendingApproval != nil || self.unseen != nil) {
+                    self.askWatchToOpen(attempt: 2)
+                }
+            }
         }
     }
 

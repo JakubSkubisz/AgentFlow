@@ -51,7 +51,10 @@ folder on the Mac's allowlist.
 ## Consequences
 - Only one task at a time, as before: asking again while one runs gets "Already asking".
 - **To verify on hardware:**
-  - whether `openAppRequest` buzzes the FR265 and how its prompt looks;
+  - whether `openAppRequest` buzzes the FR265 and how its prompt looks. First hardware try
+    (2026-12-13): it returned `Failure_PromptNotDisplayed` ("received by the device but it chose
+    not to display a message prompt", IQConstants.h) about 3 s after AgentFlow closed. The phone
+    now asks once more 30 s later while something still waits (two tries at most);
   - whether `away` reaches the phone when the app closes. If it doesn't, the phone thinks the watch
     is still there, so there's no open prompt. The iPhone notifications for approvals and Claude
     Code results still come.
