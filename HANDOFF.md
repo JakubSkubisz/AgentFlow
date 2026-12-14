@@ -30,8 +30,14 @@ then the workflow list. Nothing was changed by the review itself.
   Type on Mac, AI apps searching and adding thoughts (MCP).
 - Economics checked: ~$0.0015/recording transcription → heavy user (20/day) ≈ $11/yr; Apple keeps 15%
   (Small Business Program) → ~$33/yr net per annual user, ~$68 once per lifetime buyer.
-- Before selling: "Fix first" list in docs/REVIEW-2026-12-12.md, Apple review test of the always-armed
-  background mic (biggest go/no-go risk), server off the Mac, privacy notice.
+- Before selling: the "Fix first" list in docs/REVIEW-2026-12-12.md (F1–F7 done and verified
+  2026-12-13), the Apple review test of the always-armed background mic (biggest go/no-go risk),
+  the server off the Mac, and a privacy notice.
+- **Apple review test: on hold, user's decision 2026-12-13, until they're ready to sell.** It isn't
+  needed for their own use: developer builds aren't reviewed. Keep "Arm mic for the watch" on, since
+  every watch without a mic (FR265) records through it while the phone is locked. Without it, the
+  phone app must be open on screen. Until the $99 account exists, re-sign the free build weekly:
+  the current one stops opening Dec 17, ~11 PM CST.
 - Apple Watch: not now. Anthropic shipped a free official Claude Apple Watch app on 2026-12-01; only
   Claude Code control + capture-to-memory would be worth adding later (would change the "Garmin only" rule in CLAUDE.md).
 
@@ -98,7 +104,8 @@ routing. Granola was **dropped** by the user. Each piece has an ADR and a row in
    - MH-2: the Mac menu-bar app panel;
    - armed-mode endurance tests (battery while locked, phone call, music);
    - Claude Code refusing cleanly when the Mac is offline.
-7. **On hold, per the user:** Phase 6 (store and TestFlight), the Live Activity, and answers to Notion.
+7. **On hold, per the user:** Phase 6 (store and TestFlight), the Apple review test of the armed mic
+   (2026-12-13, until ready to sell), the Live Activity, and answers to Notion.
 
 ## 1. Where things stand
 
